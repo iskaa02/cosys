@@ -1,0 +1,121 @@
+# Cosys wire protocol (v1)
+
+The phone is always the **responder** (it listens); the Mac is always the **initiator** (it connects).
+The same protocol runs over every transport.
+
+## Transports
+
+| Transport | Phone side | Mac side |
+|---|---|---|
+| LAN TCP | listens on port **47800**, advertised over NSD as `_cosys._tcp` with TXT `fp` | Bonjour browse, then connect |
+| BLE L2CAP | insecure L2CAP CoC; PSM published in GATT service `C05E0001-7A1B-4C6E-9D2A-5E0C05C0FFEE`, characteristic `ABDD3056-28FA-441D-A470-55A75A52553A` (Apple's L2CAP PSM UUID; value = PSM as uint16 LE) | CoreBluetooth scan, connect, read PSM, `openL2CAPChannel` |
+| Emulator / USB | same TCP server | `adb forward tcp:47800 tcp:47800` and connect to `127.0.0.1:47800` |
+
+`fp` = hex of the first 8 bytes of SHA-256(phone static public key). It lets the Mac pick its paired phone.
+
+## Framing
+
+Every frame is a 4-byte big-endian length followed by that many bytes (max 16 MiB).
+
+## Handshake
+
+Each device has a long-term X25519 key pair (`s`). Each connection uses a fresh ephemeral pair (`e`).
+
+1. Mac → phone, plaintext JSON: `{"t":"hello","v":1,"mode":"conn"|"pair","name":"…","device":"mac","s":b64,"e":b64}`
+2. Phone → Mac, plaintext JSON: same shape with `"device":"android"`.
+   In `conn` mode the phone closes the connection unless the Mac's `s` is paired; the Mac does the same for the phone's `s`.
+   When the phone refuses, it first sends the plaintext frame `{"t":"refused","v":1,"mode":"conn"|"pair"}` instead of its hello,
+   so the Mac can tell "this phone forgot me" (it asks the user to pair again) from a dropped link.
+3. Both compute (I = Mac, R = phone):
+   - `th = SHA256(helloI_bytes || helloR_bytes)` (the exact frame payloads)
+   - `ikm = DH(eI,eR) || DH(sI,eR) || DH(eI,sR)`
+   - `okm = HKDF-SHA256(salt=th, ikm, info="cosys/v1/keys", 64)`; `kI2R = okm[0:32]`, `kR2I = okm[32:64]`
+   - `sas = HKDF-SHA256(salt=th, ikm, info="cosys/v1/sas", 4)` as uint32 BE mod 1,000,000, shown as 6 digits
+4. All later frames are AES-256-GCM: nonce = 4 zero bytes || 8-byte BE counter (per direction, from 0), no AAD, payload = ciphertext || tag.
+
+`DH(sI,eR)` can only be computed with the Mac's static key, and `DH(eI,sR)` only with the phone's, so a peer that
+doesn't hold the paired key derives different keys and the first encrypted frame fails. `DH(eI,eR)` gives forward secrecy.
+
+### Pairing
+
+In `pair` mode neither side knows the other yet. Both show the 6-digit `sas`; a man in the middle would cause different
+codes. When the user confirms on a device it sends `{"t":"pair_ok"}`; once a device has both sent and received
+`pair_ok`, it stores the peer's `s` and name, and the session continues like a `conn` session. `{"t":"pair_no"}` aborts.
+
+## Messages (encrypted JSON, field `t` is the type)
+
+| t | Direction | Fields |
+|---|---|---|
+| `ping` / `pong` | both | keepalive every 20 s; drop the link after 60 s of silence |
+| `status` | P→M | `name, model, battery (0-100), charging (plugged in), full (plugged in and done charging, incl. battery protection's cap), net ("wifi"/"cellular"/"none"), signal (0-4, -1 unknown), carrier, hotspot ("off"/"enabling"/"on"/"disabling"/"failed"/"unknown"), hotspotSsid, hasHotspotCreds, sims:[{sub, slot, name, carrier, type, signal, data}]` (`sub` is the subscription id, which stays with a SIM or eSIM profile whatever slot it's in) |
+| `hotspot` | M→P | `on` (bool) |
+| `get_hotspot_creds` | M→P | |
+| `hotspot_creds` | P→M | `ssid, pass` |
+| `clip` | both | `text`. Only ever sent because the user asked (no automatic clipboard sync). |
+| `notif` | P→M | `key, pkg, app, title, text, when, actions:[{i,title,reply}], icon?` (b64 PNG, first time per app per session) |
+| `notif_rm` | both | `key` |
+| `notif_act` | M→P | `key, i, reply?` |
+| `ring` | M→P | `on` (bool) |
+| `toast` | P→M | `text` (a short result message to show) |
+| `join_hotspot` | P→M | ask the Mac to turn the phone's hotspot on and join it (so a waiting file transfer can go over Wi-Fi) |
+| `file_offer` | both | `id` (32 hex), `files:[{name, size, sha256}]`. Also re-sent with the same `id` to resume after the session changed |
+| `file_accept` | both | `id, have:[bytes already received per file]` (zeros for a new transfer) |
+| `file_ack` | both | `id, got` (total bytes received across all files) |
+| `file_ok` | both | `id`: all files received, verified and saved |
+| `file_fail` | both | `id, why` |
+| `file_cancel` | both | `id` (either side) |
+| `media` | P→M | what the phone plays: `active` (false: nothing), `pkg, app, title, artist, album, playing, dur, pos, at, speed, canSeek, art?` (b64 JPEG, only when the track changes; `""` = none). Sent on change and at session start |
+| `media_cmd` | M→P | `action`: play/pause/toggle/next/prev/seek, `pos` (ms) for seek |
+| `mac_media` | M→P | what the Mac plays, same fields as `media` (no pkg/app). The phone shows it as its own media session |
+| `mac_media_cmd` | P→M | same as `media_cmd`, for the Mac |
+| `call` | P→M | `state` ringing/active/ended, `key` (the call notification's key), `name, text, number, since` (ms; 0 until the call connects), `actions:[{i,title}]` (ringing only; run with `notif_act`) |
+| `headsets` | P→M | `devices:[{addr, name}]` (Bluetooth headsets connected to the phone for calls, address uppercase with colons), `allowed` (call permissions granted). Sent on change and at session start |
+| `calls_get` / `calls` | M→P / P→M | recents: `allowed, items:[{number, name, type (in/out/missed/rejected/blocked/voicemail), date (ms), dur (s), label, slot?, contact?}]`, newest first, at most 300 |
+| `contacts_get` / `contacts` | M→P / P→M | `allowed, items:[{id, name, star, photo (has one), phones:[{n, label}]}]` |
+| `contact_photo` | both | M→P `id`; P→M `id, jpg` (b64, 96 px wide; `""` = none) |
+| `dial` | M→P | `number, sub, slot` (the SIM's subscription id, -1 = phone's default; the slot is only used when `sub` is missing, from older Macs. A `sub` that's no longer active means the default). The phone places the call with `TelecomManager.placeCall` |
+| `sms_threads_get` / `sms_threads` | M→P / P→M | conversations, newest first (at most 300): `allowed, items:[{thread, address, snippet, date, unread, out}]` |
+| `sms_thread_get` / `sms_thread` | M→P / P→M | M→P `thread, before?` (ms, to page back); P→M `thread, address, paged, more, items:[{id, body, date, status (received/sent/pending/failed), slot?}]`, oldest first, at most 200 |
+| `sms_send` / `sms_sent` | M→P / P→M | M→P `to, body, sub, slot, ref` (SIM as for `dial`); P→M `ref, ok, why, thread` once the network accepted or refused it |
+| `sms_changed` | P→M | the phone's SMS store changed (debounced): refresh |
+| `call_end` / `call_answer` | M→P | end the current call or reject the ringing one / answer the ringing one (`TelecomManager`). The Mac declines with `call_end` rather than the dialer's notification button |
+
+## Media
+
+Times are ms. `pos` is the position at wall-clock `at` (ms since 1970); while `playing` the receiver extrapolates `pos + (now - at) * speed`.
+The phone reads its media sessions through the notification listener's access (`MediaSessionManager.getActiveSessions`) and follows the one that's playing.
+The Mac reads its now playing with a helper dylib that `/usr/bin/perl` loads (MediaRemote returns nothing to other unentitled processes since macOS 15.4) and sends commands with `MRMediaRemoteSendCommand` directly, which still works. It only reports a track once it has played (apps leave stale entries, such as a chat app's notification sound).
+
+## Messages
+
+SMS only: MMS and RCS (chat) messages aren't in Android's SMS store as plain rows, so they don't show. The phone reads with READ_SMS and sends with `SmsManager` (the SIM picked on the Mac, or the default); Android saves texts sent by an app that isn't the default SMS app to the store itself. Cosys can't mark messages read (only the default SMS app can write the store), so unread counts clear when the phone's own app reads them. Samsung's SMS provider ignores `QUERY_ARG_LIMIT`, so the phone stops reading at the limit itself.
+
+## Calls
+
+The Mac only offers calling while the phone and the Mac are connected to the same Bluetooth headset (multipoint): it compares the phone's `headsets` addresses with its own connected devices (IOBluetooth), so the call's audio is already in the user's ears. Recents, contacts and photos are read only when the Mac asks (the Phone window), and the Mac keeps them in memory only.
+
+The phone sends `call` for notifications with category `call` from any app, whatever the mirroring allowlist says. Ringing is `CallStyle` type incoming, or an Answer/Accept button for older dialers.
+
+## Files
+
+A transfer is offered by the sender (`file_offer`) and accepted automatically by the receiver (both devices are the user's own),
+which answers `file_accept` with how much it already has. The sender then sends **binary chunk frames**: encrypted frames
+whose plaintext starts with byte `0x01` instead of `{`:
+
+```
+0x01 | id (16 bytes) | file index (uint16 BE) | offset (uint64 BE) | data
+```
+
+The receiver acknowledges every chunk with `file_ack`; the sender keeps at most a window of unacknowledged bytes in flight
+(Bluetooth: 16 KB chunks, 96 KB window; Wi-Fi: 256 KB chunks, 4 MB window). A chunk whose offset isn't what the receiver
+expects is dropped and answered with a `file_ack` saying where it is. When every byte has arrived, the receiver checks each
+file's SHA-256, saves it (Mac: `~/Downloads`; phone: `Downloads/Cosys`) and sends `file_ok` or `file_fail`.
+
+**Which link:** on Wi-Fi a transfer starts right away. Over Bluetooth it starts only if what's left is under **30 KB**
+(Bluetooth measured about 22 KB/s, so about 1.5 s). A bigger transfer started over Bluetooth asks the user: use the
+hotspot (the Mac joins it, the session moves to Wi-Fi) or wait until both are on the same network. Either way it waits until
+the session is on Wi-Fi.
+
+**Resume:** if the session ends mid-transfer, the sender re-offers the same `id` on the next session (subject to the rule
+above), and the receiver's `have` says where to continue. A receiver that already finished an `id` answers `file_ok` again.
+Partial files live only in memory and the cache, so a resume works while both apps keep running.

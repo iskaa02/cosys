@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cosys themed-icon (monochrome) layer: the system tints this; alpha levels separate back disc, front disc and the solid overlap. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:name="back_disc"
+        android:pathData="M27.26,59.46 a18.34,18.34 0 1,0 36.68,0 a18.34,18.34 0 1,0 -36.68,0 Z M62.37,66.88 A18.34,18.34 0 0,1 45.63,41.12 A18.34,18.34 0 0,1 62.37,66.88 Z"
+        android:fillColor="#8CFFFFFF"
+        android:fillType="evenOdd" />
+    <path
+        android:name="front_disc"
+        android:pathData="M44.06,48.54 a18.34,18.34 0 1,0 36.68,0 a18.34,18.34 0 1,0 -36.68,0 Z M62.37,66.88 A18.34,18.34 0 0,1 45.63,41.12 A18.34,18.34 0 0,1 62.37,66.88 Z"
+        android:fillColor="#CCFFFFFF"
+        android:fillType="evenOdd" />
+    <path
+        android:name="overlap"
+        android:pathData="M62.37,66.88 A18.34,18.34 0 0,1 45.63,41.12 A18.34,18.34 0 0,1 62.37,66.88 Z"
+        android:fillColor="#FFFFFFFF" />
+</vector>

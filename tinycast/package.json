@@ -1,0 +1,67 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "cosys",
+  "title": "Cosys",
+  "description": "Your Android phone from the keyboard: status, one-click hotspot, send clipboard, ring.",
+  "icon": "icon.png",
+  "author": "cosys-local",
+  "license": "MIT",
+  "private": true,
+  "categories": [
+    "Productivity",
+    "System"
+  ],
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "phone-status",
+      "title": "Phone Status",
+      "subtitle": "Cosys",
+      "description": "Battery, signal, hotspot and connection of your phone.",
+      "mode": "view"
+    },
+    {
+      "name": "connect-hotspot",
+      "title": "Connect via Phone Hotspot",
+      "subtitle": "Cosys",
+      "description": "Turn on the phone's hotspot and join it.",
+      "mode": "no-view"
+    },
+    {
+      "name": "hotspot-off",
+      "title": "Turn Off Phone Hotspot",
+      "subtitle": "Cosys",
+      "description": "Turn the phone's hotspot off.",
+      "mode": "no-view"
+    },
+    {
+      "name": "send-clipboard",
+      "title": "Send Clipboard to Phone",
+      "subtitle": "Cosys",
+      "description": "Send the Mac clipboard to the phone, once.",
+      "mode": "no-view"
+    },
+    {
+      "name": "ring-phone",
+      "title": "Ring Phone",
+      "subtitle": "Cosys",
+      "description": "Ring the phone at full volume, or stop ringing.",
+      "mode": "no-view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "1.104.25"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.30",
+    "@types/react": "19.1.8",
+    "typescript": "5.8.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "typecheck": "tsc --noEmit"
+  }
+}

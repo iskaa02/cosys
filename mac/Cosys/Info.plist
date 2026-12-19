@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleDisplayName</key>
+	<string>Cosys</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Cosys</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>app.cosys.mac</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>cosys</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.utilities</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>26.0</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Cosys talks to your phone over Bluetooth when you're not on the same network.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_cosys._tcp</string>
+	</array>
+	<key>NSHumanReadableCopyright</key>
+	<string>Personal use.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Cosys finds your phone on the local network.</string>
+	<key>NSLocationUsageDescription</key>
+	<string>macOS needs Location access before an app can join a Wi-Fi network by name. Cosys uses it only to join your phone's hotspot.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>macOS needs Location access before an app can join a Wi-Fi network by name. Cosys uses it only to join your phone's hotspot.</string>
+</dict>
+</plist>

@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- SMALL-SIZE VARIANT used for 16px and 32px renders: larger, more opaque discs, thicker rims, no soft highlights.
+       macOS icon grid: 824x824 body centred on a 1024 canvas, continuous-corner squircle (r~185), soft drop shadow -->
+  <defs>
+    <path id="body" d="M641.3 100.0L688.1 100.1L710.1 100.5L727.4 101.1L742.2 101.9L755.3 103.0L767.3 104.4L778.3 105.9L788.5 107.8L798.1 109.8L807.1 112.2L815.6 114.7L823.6 117.6L831.2 120.6L838.4 124.0L845.3 127.5L851.7 131.4L857.9 135.5L863.7 139.9L869.3 144.6L874.5 149.5L879.4 154.7L884.1 160.3L888.5 166.1L892.6 172.3L896.5 178.7L900.0 185.6L903.4 192.8L906.4 200.4L909.3 208.4L911.8 216.9L914.2 225.9L916.2 235.5L918.1 245.7L919.6 256.7L921.0 268.7L922.1 281.8L922.9 296.6L923.5 313.9L923.9 335.9L924.0 382.7L924.0 641.3L923.9 688.1L923.5 710.1L922.9 727.4L922.1 742.2L921.0 755.3L919.6 767.3L918.1 778.3L916.2 788.5L914.2 798.1L911.8 807.1L909.3 815.6L906.4 823.6L903.4 831.2L900.0 838.4L896.5 845.3L892.6 851.7L888.5 857.9L884.1 863.7L879.4 869.3L874.5 874.5L869.3 879.4L863.7 884.1L857.9 888.5L851.7 892.6L845.3 896.5L838.4 900.0L831.2 903.4L823.6 906.4L815.6 909.3L807.1 911.8L798.1 914.2L788.5 916.2L778.3 918.1L767.3 919.6L755.3 921.0L742.2 922.1L727.4 922.9L710.1 923.5L688.1 923.9L641.3 924.0L382.7 924.0L335.9 923.9L313.9 923.5L296.6 922.9L281.8 922.1L268.7 921.0L256.7 919.6L245.7 918.1L235.5 916.2L225.9 914.2L216.9 911.8L208.4 909.3L200.4 906.4L192.8 903.4L185.6 900.0L178.7 896.5L172.3 892.6L166.1 888.5L160.3 884.1L154.7 879.4L149.5 874.5L144.6 869.3L139.9 863.7L135.5 857.9L131.4 851.7L127.5 845.3L124.0 838.4L120.6 831.2L117.6 823.6L114.7 815.6L112.2 807.1L109.8 798.1L107.8 788.5L105.9 778.3L104.4 767.3L103.0 755.3L101.9 742.2L101.1 727.4L100.5 710.1L100.1 688.1L100.0 641.3L100.0 382.7L100.1 335.9L100.5 313.9L101.1 296.6L101.9 281.8L103.0 268.7L104.4 256.7L105.9 245.7L107.8 235.5L109.8 225.9L112.2 216.9L114.7 208.4L117.6 200.4L120.6 192.8L124.0 185.6L127.5 178.7L131.4 172.3L135.5 166.1L139.9 160.3L144.6 154.7L149.5 149.5L154.7 144.6L160.3 139.9L166.1 135.5L172.3 131.4L178.7 127.5L185.6 124.0L192.8 120.6L200.4 117.6L208.4 114.7L216.9 112.2L225.9 109.8L235.5 107.8L245.7 105.9L256.7 104.4L268.7 103.0L281.8 101.9L296.6 101.1L313.9 100.5L335.9 100.1L382.7 100.0Z"/>
+    <clipPath id="bodyClip"><use href="#body"/></clipPath>
+    <filter id="dropShadow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="12"/></filter>
+    <linearGradient id="bodyRim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.35"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.14"/>
+    </linearGradient>
+  </defs>
+  <use href="#body" transform="translate(0 12)" fill="#000000" opacity="0.32" filter="url(#dropShadow)"/>
+  <g clip-path="url(#bodyClip)">
+    <g transform="translate(100 100) scale(0.8046875)">
+  <defs>
+    <radialGradient id="bg" cx="0.3" cy="0.15" r="1.1">
+      <stop offset="0" stop-color="#1C4166"/><stop offset="1" stop-color="#071222"/>
+    </radialGradient>
+    <linearGradient id="glassBack" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#7FE8DA" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#1FA394" stop-opacity="0.65"/>
+    </linearGradient>
+    <linearGradient id="glassFront" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#F2FAFF" stop-opacity="0.92"/>
+      <stop offset="1" stop-color="#C4D8EA" stop-opacity="0.6"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="1"/>
+      <stop offset="0.4" stop-color="#FFFFFF" stop-opacity="0.2"/>
+      <stop offset="0.7" stop-color="#FFFFFF" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.6"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.36" cy="0.28" r="0.85">
+      <stop offset="0" stop-color="#FFE6B0"/><stop offset="0.5" stop-color="#FFAA55"/><stop offset="1" stop-color="#F0563F"/>
+    </radialGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="28"/></filter>
+    <filter id="bloom" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="50"/></filter>
+    <filter id="edge" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="10"/></filter>
+    <filter id="spec" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4"/></filter>
+    <clipPath id="clipA"><circle cx="380" cy="604" r="290"/></clipPath>
+    <clipPath id="clipB"><circle cx="644" cy="420" r="290"/></clipPath>
+    <clipPath id="clipL"><path d="M650.0 709.9 A290 290 0 0 1 374.0 314.1 A290 290 0 0 1 650.0 709.9Z"/></clipPath>
+    <mask id="crescentA"><circle cx="380" cy="604" r="284" fill="#fff"/><circle cx="402" cy="631.5" r="284" fill="#000"/></mask><mask id="crescentB"><circle cx="644" cy="420" r="284" fill="#fff"/><circle cx="666" cy="447.5" r="284" fill="#000"/></mask>
+  </defs>
+
+  <!-- 1. background -->
+  <rect id="background" width="1024" height="1024" fill="url(#bg)"/>
+
+  <!-- 2. cast shadows -->
+  <g id="shadows" fill="#00080C" opacity="0.5" filter="url(#shadow)">
+    <circle cx="380" cy="640" r="282"/>
+    <circle cx="644" cy="456" r="282"/>
+  </g>
+
+  <!-- 3. back glass (tinted) -->
+  <g id="back-glass">
+    <circle cx="380" cy="604" r="290" fill="url(#glassBack)"/>
+    <g clip-path="url(#clipA)"><circle cx="380" cy="604" r="290" fill="none" stroke="#FFFFFF" stroke-opacity="0.20" stroke-width="30" filter="url(#edge)"/></g>
+    <circle cx="380" cy="604" r="288.5" fill="none" stroke="url(#rim)" stroke-width="14"/>
+  </g>
+
+  <!-- 4. warm light where the two meet -->
+  <path id="bloom" d="M650.0 709.9 A290 290 0 0 1 374.0 314.1 A290 290 0 0 1 650.0 709.9Z" fill="#FFAA55" opacity="0" filter="url(#bloom)"/>
+
+  <!-- 5. front glass (clear) with the glowing overlap -->
+  <g id="front-glass">
+    <circle cx="644" cy="420" r="290" fill="url(#glassFront)"/>
+    <path d="M650.0 709.9 A290 290 0 0 1 374.0 314.1 A290 290 0 0 1 650.0 709.9Z" fill="url(#glow)"/>
+    <g clip-path="url(#clipL)"><path d="M650.0 709.9 A290 290 0 0 1 374.0 314.1 A290 290 0 0 1 650.0 709.9Z" fill="none" stroke="#FFF3E0" stroke-opacity="0.5" stroke-width="22" filter="url(#edge)"/></g>
+    <g clip-path="url(#clipB)"><circle cx="644" cy="420" r="290" fill="none" stroke="#FFFFFF" stroke-opacity="0.30" stroke-width="30" filter="url(#edge)"/></g>
+    <circle cx="644" cy="420" r="288.5" fill="none" stroke="url(#rim)" stroke-width="14"/>
+  </g>
+
+  <!-- 6. specular highlights (soft crescents on the lit top-left edge) -->
+  
+    </g>
+  </g>
+  <use href="#body" fill="none" stroke="url(#bodyRim)" stroke-width="3" clip-path="url(#bodyClip)"/>
+</svg>

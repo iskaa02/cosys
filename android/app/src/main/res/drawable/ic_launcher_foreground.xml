@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cosys adaptive icon foreground: two glass discs whose overlap glows. Glyph stays inside the 66dp safe zone (max radius 28.4dp from centre). Glass is faked with translucent gradient fills, radial edge rings and stroked rims (vector drawables cannot blur). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:name="shadow_back"
+        android:pathData="M25.43,62 a20.17,20.17 0 1,0 40.35,0 a20.17,20.17 0 1,0 -40.35,0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="45.6" android:centerY="62" android:gradientRadius="20.17">
+                <item android:offset="0" android:color="#80000814"/>
+                <item android:offset="0.82" android:color="#52000814"/>
+                <item android:offset="1" android:color="#00000814"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:name="shadow_front"
+        android:pathData="M42.23,51.08 a20.17,20.17 0 1,0 40.35,0 a20.17,20.17 0 1,0 -40.35,0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="62.4" android:centerY="51.08" android:gradientRadius="20.17">
+                <item android:offset="0" android:color="#80000814"/>
+                <item android:offset="0.82" android:color="#52000814"/>
+                <item android:offset="1" android:color="#00000814"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:name="back_glass"
+        android:pathData="M27.26,59.46 a18.34,18.34 0 1,0 36.68,0 a18.34,18.34 0 1,0 -36.68,0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="34.6" android:startY="41.12" android:endX="56.6" android:endY="77.8">
+                <item android:offset="0" android:color="#9E7FE8DA"/>
+                <item android:offset="1" android:color="#4D1FA394"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:name="back_glass_edge"
+        android:pathData="M27.26,59.46 a18.34,18.34 0 1,0 36.68,0 a18.34,18.34 0 1,0 -36.68,0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="45.6" android:centerY="59.46" android:gradientRadius="18.34">
+                <item android:offset="0.78" android:color="#00FFFFFF"/>
+                <item android:offset="0.97" android:color="#38FFFFFF"/>
+                <item android:offset="1" android:color="#1AFFFFFF"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:name="back_glass_rim"
+        android:pathData="M27.41,59.46 a18.19,18.19 0 1,0 36.38,0 a18.19,18.19 0 1,0 -36.38,0 Z"
+        android:strokeWidth="0.3">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="linear" android:startX="34.6" android:startY="41.12" android:endX="56.6" android:endY="77.8">
+                <item android:offset="0" android:color="#FFFFFFFF"/>
+                <item android:offset="0.4" android:color="#33FFFFFF"/>
+                <item android:offset="0.7" android:color="#14FFFFFF"/>
+                <item android:offset="1" android:color="#99FFFFFF"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:name="bloom"
+        android:pathData="M34.74,54 a19.26,19.26 0 1,0 38.51,0 a19.26,19.26 0 1,0 -38.51,0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="54" android:centerY="54" android:gradientRadius="19.26">
+                <item android:offset="0" android:color="#99FFAA55"/>
+                <item android:offset="0.55" android:color="#40FFAA55"/>
+                <item android:offset="1" android:color="#00FFAA55"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:name="front_glass"
+        android:pathData="M44.06,48.54 a18.34,18.34 0 1,0 36.68,0 a18.34,18.34 0 1,0 -36.68,0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="51.4" android:startY="30.2" android:endX="73.4" android:endY="66.88">
+                <item android:offset="0" android:color="#B3F2FAFF"/>
+                <item android:offset="1" android:color="#45C4D8EA"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:name="overlap"
+        android:pathData="M62.37,66.88 A18.34,18.34 0 0,1 45.63,41.12 A18.34,18.34 0 0,1 62.37,66.88 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="49.97" android:centerY="47.58" android:gradientRadius="21.09">
+                <item android:offset="0" android:color="#FFFFE6B0"/>
+                <item android:offset="0.5" android:color="#FFFFAA55"/>
+                <item android:offset="1" android:color="#FFF0563F"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:name="overlap_edge"
+        android:pathData="M62.37,66.88 A18.34,18.34 0 0,1 45.63,41.12 A18.34,18.34 0 0,1 62.37,66.88 Z"
+        android:strokeWidth="0.45"
+        android:strokeColor="#73FFF3E0" />
+    <path
+        android:name="front_glass_edge"
+        android:pathData="M44.06,48.54 a18.34,18.34 0 1,0 36.68,0 a18.34,18.34 0 1,0 -36.68,0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="62.4" android:centerY="48.54" android:gradientRadius="18.34">
+                <item android:offset="0.78" android:color="#00FFFFFF"/>
+                <item android:offset="0.97" android:color="#4DFFFFFF"/>
+                <item android:offset="1" android:color="#1FFFFFFF"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:name="front_glass_rim"
+        android:pathData="M44.21,48.54 a18.19,18.19 0 1,0 36.38,0 a18.19,18.19 0 1,0 -36.38,0 Z"
+        android:strokeWidth="0.3">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="linear" android:startX="51.4" android:startY="30.2" android:endX="73.4" android:endY="66.88">
+                <item android:offset="0" android:color="#FFFFFFFF"/>
+                <item android:offset="0.4" android:color="#33FFFFFF"/>
+                <item android:offset="0.7" android:color="#14FFFFFF"/>
+                <item android:offset="1" android:color="#99FFFFFF"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:name="highlight_front"
+        android:pathData="M46.2,42.64 A17.24,17.24 0 0,1 57.94,31.89"
+        android:strokeWidth="0.8"
+        android:strokeLineCap="round"
+        android:strokeColor="#99FFFFFF" />
+    <path
+        android:name="highlight_back"
+        android:pathData="M29.98,52.17 A17.24,17.24 0 0,1 36.98,44.53"
+        android:strokeWidth="0.7"
+        android:strokeLineCap="round"
+        android:strokeColor="#59FFFFFF" />
+    <path
+        android:name="caustic"
+        android:pathData="M79.23,53.05 A17.42,17.42 0 0,1 66.91,65.37"
+        android:strokeWidth="0.9"
+        android:strokeLineCap="round"
+        android:strokeColor="#40FFAA55" />
+</vector>

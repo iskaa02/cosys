@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cosys notification (status bar) icon: white silhouette, two linked rings with a solid overlap. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:name="back_ring"
+        android:pathData="M2.24,13.99 a6.7,6.7 0 1,0 13.4,0 a6.7,6.7 0 1,0 -13.4,0 Z"
+        android:strokeWidth="1.9"
+        android:strokeColor="#FFFFFFFF" />
+    <path
+        android:name="front_ring"
+        android:pathData="M8.36,10.01 a6.7,6.7 0 1,0 13.4,0 a6.7,6.7 0 1,0 -13.4,0 Z"
+        android:strokeWidth="1.9"
+        android:strokeColor="#FFFFFFFF" />
+    <path
+        android:name="overlap"
+        android:pathData="M15.06,16.71 A6.7,6.7 0 0,1 8.94,7.29 A6.7,6.7 0 0,1 15.06,16.71 Z"
+        android:fillColor="#FFFFFFFF" />
+</vector>

@@ -24,6 +24,7 @@ import app.cosys.core.PairRequest
 import app.cosys.core.PairWindow
 import app.cosys.core.StatusMonitor
 import app.cosys.core.Store
+import app.cosys.feature.AppLinks
 import app.cosys.feature.ClipSendActivity
 import app.cosys.feature.FindPhone
 import app.cosys.feature.HotspotTrigger
@@ -84,6 +85,7 @@ class CosysService : LifecycleService() {
         }
 
         val files = Transfers.Link(ch.transport, ::send, ::sendRaw)
+        val apps = AppLinks(ch.transport, ::send, ::sendRaw)
 
         fun close() {
             if (closed) return
@@ -225,6 +227,7 @@ class CosysService : LifecycleService() {
         sendStatus()
         NotificationMirror.instance?.publishStatusBar(force = true)
         Transfers.attach(s.files)
+        AppLinks.current = s.apps
         MediaBridge.publish(force = true)
         CallWatch.resend()
         Calls.publishHeadsets(force = true)
@@ -245,6 +248,7 @@ class CosysService : LifecycleService() {
                     runCatching { Transfers.onChunk(s.files, raw) }.onFailure { Log.w(TAG, "chunk", it) }
                     continue
                 }
+                if (raw.isNotEmpty() && raw[0] == 2.toByte()) { s.apps.onData(raw); continue }
                 val msg = JSONObject(String(raw))
                 runCatching { dispatch(s, msg) }.onFailure { Log.w(TAG, "dispatch ${msg.optString("t")}", it) }
             }
@@ -254,6 +258,8 @@ class CosysService : LifecycleService() {
             keepalive.interrupt()
             s.close()
             Transfers.detach(s.files)
+            s.apps.close()
+            if (AppLinks.current === s.apps) AppLinks.current = null
             if (active == null || active === s) MediaBridge.clearMac()
             if (active === s) {
                 active = null
@@ -290,6 +296,7 @@ class CosysService : LifecycleService() {
             "calls_get", "contacts_get", "contact_photo", "dial", "call_end", "call_answer" -> Calls.onMessage(m)
             "media_cmd" -> MediaBridge.command(m)
             "mac_media" -> MediaBridge.showMac(this, m)
+            "app_opened", "app_ack", "app_close" -> s.apps.onMessage(m)
             "file_offer", "file_accept", "file_ack", "file_ok", "file_fail", "file_cancel" -> Transfers.onMessage(s.files, m)
         }
     }

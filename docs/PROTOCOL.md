@@ -89,6 +89,9 @@ codes. When the user confirms on a device it sends `{"t":"pair_ok"}`; once a dev
 | `sms_thread_get` / `sms_thread` | M→P / P→M | M→P `thread, before?` (ms, to page back); P→M `thread, address, paged, more, items:[{id, body, date, status (received/sent/pending/failed), slot?}]`, oldest first, at most 200 |
 | `sms_send` / `sms_sent` | M→P / P→M | M→P `to, body, sub, slot, ref` (SIM as for `dial`); P→M `ref, ok, why, thread` once the network accepted or refused it |
 | `sms_changed` | P→M | the phone's SMS store changed (debounced): refresh |
+| `app_open` / `app_opened` | P→M / M→P | P→M `ch, app`; M→P `ch`. A byte stream between two apps ("Apps") |
+| `app_ack` | both | `ch, n`: that many of the stream's bytes were handed to the app |
+| `app_close` | both | `ch, why?` (`off`: the app on the Mac isn't listening, `unknown`, `too many`, `closed`) |
 | `call_end` / `call_answer` | M→P | end the current call or reject the ringing one / answer the ringing one (`TelecomManager`). The Mac declines with `call_end` rather than the dialer's notification button |
 
 ## Media
@@ -106,6 +109,23 @@ SMS only: MMS and RCS (chat) messages aren't in Android's SMS store as plain row
 The Mac only offers calling while the phone and the Mac are connected to the same Bluetooth headset (multipoint): it compares the phone's `headsets` addresses with its own connected devices (IOBluetooth), so the call's audio is already in the user's ears. Recents, contacts and photos are read only when the Mac asks (the Phone window), and the Mac keeps them in memory only.
 
 The phone sends `call` for notifications with category `call` from any app, whatever the mirroring allowlist says. Ringing is `CallStyle` type incoming, or an Answer/Accept button for older dialers.
+
+## Apps
+
+Other apps of the same person can use the link, so that each doesn't need pairing and transports of its own. An app on the phone opens
+`content://app.cosys.link/<app>` (`AppLinkProvider`) and gets a socket; Cosys answers only apps signed with its own key. On the Mac the
+name stands for a Unix socket of this user's (`AppLinks.sockets`); there is no way to name any other. So far: `spiker`, the terminal,
+whose `remote.sock` exists only while phone access is on there. Cosys copies the bytes and reads none of them: the apps prove to each
+other who they are (Spiker wants a signature from the phone's own key), and Cosys gives encryption and the certainty which Mac it is.
+
+The phone picks `ch` and sends `app_open`. After `app_opened`, bytes go both ways in binary frames:
+
+```
+0x02 | ch (uint32 BE) | data
+```
+
+Each side acknowledges with `app_ack` what it has handed on, and has at most a window unacknowledged (Bluetooth 16 KB, Wi-Fi 256 KB).
+Streams end with the session: the app opens a new one.
 
 ## Files
 

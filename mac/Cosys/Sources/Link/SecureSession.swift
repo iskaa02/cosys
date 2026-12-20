@@ -46,6 +46,8 @@ actor SecureSession {
     private let recvKey: SymmetricKey
     private var sendCounter: UInt64 = 0
     private var recvCounter: UInt64 = 0
+    /// The write before the next one: frames must go out in the order they were numbered.
+    private var lastWrite: Task<Void, Error>?
     nonisolated let peerStatic: Data
     nonisolated let peerName: String
     nonisolated let sas: String
@@ -125,11 +127,17 @@ actor SecureSession {
         try await sendRaw(try JSONSerialization.data(withJSONObject: msg))
     }
 
-    /// Any plaintext: JSON messages start with "{", binary file chunks with 0x01.
+    /// Any plaintext: JSON messages start with "{", file chunks with 0x01, an app's bytes with 0x02.
     func sendRaw(_ plain: Data) async throws {
         let box = try AES.GCM.seal(plain, using: sendKey, nonce: Self.nonce(sendCounter))
         sendCounter += 1
-        try await framer.send(box.ciphertext + box.tag)
+        let (before, framer) = (lastWrite, framer)
+        let write = Task {
+            _ = await before?.result
+            try await framer.send(box.ciphertext + box.tag)
+        }
+        lastWrite = write
+        try await write.value
     }
 
     func receive() async throws -> [String: Any] {

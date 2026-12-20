@@ -326,6 +326,7 @@ final class AppModel {
         writeSnapshot()
         lastRx = .now
         transfers.attach(s)
+        let apps = AppLinks(s)
         Task { try? await s.send(macMedia.message(withArt: true)) }
         if calls.wanted { calls.loadRecents(); calls.loadContacts() }
         messages.sessionStarted()
@@ -344,11 +345,14 @@ final class AppModel {
                 lastRx = .now
                 lastSeen = .now
                 if raw.first == 1 { transfers.onChunk(raw, from: s); continue }
-                if let m = try? JSONSerialization.jsonObject(with: raw) as? [String: Any] { handle(m, from: s) }
+                if raw.first == 2 { apps.onData(raw); continue }
+                guard let m = try? JSONSerialization.jsonObject(with: raw) as? [String: Any] else { continue }
+                if (m["t"] as? String)?.hasPrefix("app_") == true { apps.onMessage(m) } else { handle(m, from: s) }
             }
         } catch {}
         keepalive.cancel()
         s.close()
+        apps.close()
         transfers.detach(s)
         if session === s {
             session = nil

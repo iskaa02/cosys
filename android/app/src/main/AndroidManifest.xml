@@ -103,6 +103,12 @@
             </intent-filter>
         </service>
 
+        <!-- Other apps of the same person, checked by their signing key in AppLinkProvider. -->
+        <provider
+            android:name=".feature.AppLinkProvider"
+            android:authorities="app.cosys.link"
+            android:exported="true" />
+
         <receiver
             android:name=".service.BootReceiver"
             android:exported="false">

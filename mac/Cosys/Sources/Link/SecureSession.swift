@@ -66,15 +66,20 @@ actor SecureSession {
     static func initiate(pipe: LinkPipe, identity: Identity, myName: String, mode: String, expectedPeer: Data?) async throws -> SecureSession {
         let framer = Framer(pipe: pipe)
         let eph = Curve25519.KeyAgreement.PrivateKey()
-        let hello: [String: Any] = [
-            "t": "hello", "v": 1, "mode": mode, "name": myName, "device": "mac",
-            "s": identity.publicRaw.base64EncodedString(), "e": eph.publicKey.rawRepresentation.base64EncodedString(),
+        let ephRaw = eph.publicKey.rawRepresentation
+        // Pairing sends only a hash of the ephemeral key, and the key itself once the phone has answered, so nobody in
+        // the middle can pick keys that make both screens show the same code.
+        let pairing = mode == "pair"
+        let version = pairing ? 2 : 1
+        var hello: [String: Any] = [
+            "t": "hello", "v": version, "mode": mode, "name": myName, "device": "mac", "s": identity.publicRaw.base64EncodedString(),
         ]
+        if pairing { hello["c"] = commitment(ephRaw).base64EncodedString() } else { hello["e"] = ephRaw.base64EncodedString() }
         let helloI = try JSONSerialization.data(withJSONObject: hello)
         try await framer.send(helloI)
         let helloR = try await framer.receive()
         if let r = try? JSONSerialization.jsonObject(with: helloR) as? [String: Any], r["t"] as? String == "refused" { throw LinkError.refused }
-        guard let r = try JSONSerialization.jsonObject(with: helloR) as? [String: Any], r["t"] as? String == "hello", r["v"] as? Int == 1,
+        guard let r = try JSONSerialization.jsonObject(with: helloR) as? [String: Any], r["t"] as? String == "hello", r["v"] as? Int == version,
               let sB = (r["s"] as? String).flatMap({ Data(base64Encoded: $0) }),
               let eB = (r["e"] as? String).flatMap({ Data(base64Encoded: $0) })
         else { throw LinkError.badHello }
@@ -82,11 +87,14 @@ actor SecureSession {
 
         let sR = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: sB)
         let eR = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: eB)
+        if pairing {
+            try await framer.send(try JSONSerialization.data(withJSONObject: ["t": "reveal", "e": ephRaw.base64EncodedString()]))
+        }
         let th = Data(SHA256.hash(data: helloI + helloR))
         var ikm = Data()
-        ikm += try eph.sharedSecretFromKeyAgreement(with: eR).raw
-        ikm += try identity.key.sharedSecretFromKeyAgreement(with: eR).raw
-        ikm += try eph.sharedSecretFromKeyAgreement(with: sR).raw
+        ikm += try dh(eph, eR)
+        ikm += try dh(identity.key, eR)
+        ikm += try dh(eph, sR)
         let okm = HKDF<SHA256>.deriveKey(inputKeyMaterial: SymmetricKey(data: ikm), salt: th, info: Data("cosys/v1/keys".utf8), outputByteCount: 64)
             .withUnsafeBytes { Data($0) }
         let sasBytes = HKDF<SHA256>.deriveKey(inputKeyMaterial: SymmetricKey(data: ikm), salt: th, info: Data("cosys/v1/sas".utf8), outputByteCount: 4)
@@ -97,6 +105,15 @@ actor SecureSession {
             sendKey: SymmetricKey(data: okm.prefix(32)), recvKey: SymmetricKey(data: okm.suffix(32)),
             peerStatic: sB, peerName: (r["name"] as? String) ?? "Phone", sas: String(format: "%06llu", sasValue)
         )
+    }
+
+    private static func commitment(_ ephRaw: Data) -> Data { Data(SHA256.hash(data: Data("cosys/v2/commit".utf8) + ephRaw)) }
+
+    /// Refuses an all-zero result: a small-order public key would make the secret, and so the pairing code, known to anyone.
+    private static func dh(_ key: Curve25519.KeyAgreement.PrivateKey, _ pub: Curve25519.KeyAgreement.PublicKey) throws -> Data {
+        let secret = try key.sharedSecretFromKeyAgreement(with: pub).raw
+        guard secret.contains(where: { $0 != 0 }) else { throw LinkError.badHello }
+        return secret
     }
 
     private static func nonce(_ c: UInt64) throws -> AES.GCM.Nonce {

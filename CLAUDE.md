@@ -22,7 +22,7 @@ Mac ↔ Android companion (formerly "Syncer"): one-click phone hotspot from the 
 ## Testing with the emulator
 
 1. Start the `Pixel9_API36_1` AVD, install the app, then `adb forward tcp:47800 tcp:47800`.
-2. Debug builds of the Mac app accept test URLs: `open "cosys://debug/pair?host=127.0.0.1:47800"`, then tap Pair on the phone and `open cosys://debug/confirm`.
+2. Debug builds of the Mac app accept test URLs: `open "cosys://debug/pair?host=127.0.0.1:47800"`, with Pair a Mac open on the phone, then tap Pair there and `open cosys://debug/confirm`.
    `cosys://debug/window` shows the menu panel in a normal window (for `screencapture -l`), `cosys://debug/widget` renders the widgets to `$TMPDIR/cosys-widget-*.png`.
 3. Normal commands: `cosys://send-clipboard`, `cosys://send-file?path=…`, `cosys://hotspot`, `cosys://hotspot-off`, `cosys://ring`, `cosys://pair`, `cosys://phone[?tab=recents|messages|contacts|keypad]`, `cosys://messages[?to=…]`, `cosys://call?number=…`, and for the widget's buttons `cosys://call-end`, `cosys://call-answer`, `cosys://media?action=toggle|next|previous`.
    `cosys://debug/widget` also renders each state of the widget's bottom slot (`cosys-widget-medium-call-dark.png`, `-media`, `-missed`, `-transfer`, `-low`, `-offline`…).

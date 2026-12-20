@@ -2,6 +2,8 @@ package app.cosys.ui
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialShapes
@@ -26,7 +28,7 @@ import java.text.DateFormat
 import java.util.Date
 
 @Composable
-fun MacsScreen(onBack: () -> Unit) {
+fun MacsScreen(onBack: () -> Unit, onPair: () -> Unit) {
     val store = Store.get(LocalContext.current)
     val peers by store.peers.collectAsStateWithLifecycle()
     val link by Hub.link.collectAsStateWithLifecycle()
@@ -47,8 +49,11 @@ fun MacsScreen(onBack: () -> Unit) {
             }
         }
         item {
+            Button(onClick = onPair, shapes = ButtonDefaults.shapes(), modifier = Modifier.padding(start = 16.dp, top = 16.dp)) { Text("Pair a Mac") }
+        }
+        item {
             Text(
-                "To pair another Mac, open Cosys on it and choose Pair Phone. Both screens show a code; confirm on each when they match.",
+                "Both screens show a code; confirm on each when they match. This phone only accepts pairing while the Pair a Mac screen is open.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(16.dp),
             )

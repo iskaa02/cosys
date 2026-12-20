@@ -32,8 +32,13 @@ object Crypto {
 
     fun privateFromPkcs8(der: ByteArray): PrivateKey = KeyFactory.getInstance("XDH").generatePrivate(PKCS8EncodedKeySpec(der))
 
+    /** Refuses an all-zero result: a small-order public key would make the secret, and so the pairing code, known to anyone. */
     fun dh(priv: PrivateKey, pub: PublicKey): ByteArray =
         KeyAgreement.getInstance("XDH").run { init(priv); doPhase(pub, true); generateSecret() }
+            .also { s -> require(s.any { it != 0.toByte() }) { "bad key" } }
+
+    /** What the Mac sends in its pairing hello in place of its ephemeral key. */
+    fun commit(ephemeralRaw: ByteArray): ByteArray = sha256("cosys/v2/commit".toByteArray(), ephemeralRaw)
 
     fun sha256(vararg parts: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").run { parts.forEach { update(it) }; digest() }
 

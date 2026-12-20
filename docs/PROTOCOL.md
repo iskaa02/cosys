@@ -21,7 +21,9 @@ Every frame is a 4-byte big-endian length followed by that many bytes (max 16 Mi
 
 Each device has a long-term X25519 key pair (`s`). Each connection uses a fresh ephemeral pair (`e`).
 
-1. Mac → phone, plaintext JSON: `{"t":"hello","v":1,"mode":"conn"|"pair","name":"…","device":"mac","s":b64,"e":b64}`
+This is the `conn` handshake, for devices that are already paired. Pairing adds a commitment, below.
+
+1. Mac → phone, plaintext JSON: `{"t":"hello","v":1,"mode":"conn","name":"…","device":"mac","s":b64,"e":b64}`
 2. Phone → Mac, plaintext JSON: same shape with `"device":"android"`.
    In `conn` mode the phone closes the connection unless the Mac's `s` is paired; the Mac does the same for the phone's `s`.
    When the phone refuses, it first sends the plaintext frame `{"t":"refused","v":1,"mode":"conn"|"pair"}` instead of its hello,
@@ -35,8 +37,17 @@ Each device has a long-term X25519 key pair (`s`). Each connection uses a fresh 
 
 `DH(sI,eR)` can only be computed with the Mac's static key, and `DH(eI,sR)` only with the phone's, so a peer that
 doesn't hold the paired key derives different keys and the first encrypted frame fails. `DH(eI,eR)` gives forward secrecy.
+Both sides refuse an all-zero DH result (a small-order public key).
 
 ### Pairing
+
+The Mac's hello has `"v":2,"mode":"pair"` and, instead of `e`, `c = b64(SHA256("cosys/v2/commit" || e))`. The phone answers with
+its hello (`v` 2, with `e`), and only then does the Mac send the plaintext frame `{"t":"reveal","e":b64}`, which the phone checks
+against `c` before showing a code. `th` is still over the two hellos. Without the commitment (v1, no longer accepted) someone in
+the middle could try about a million variations of their own hello until both screens showed the same 6 digits.
+
+The phone accepts `pair` only while its Pair a Mac screen is in front, one Mac at a time, and stops after 5 failed tries, because
+each try still has a one in a million chance. Otherwise it answers `refused`. A handshake must finish within 20 s.
 
 In `pair` mode neither side knows the other yet. Both show the 6-digit `sas`; a man in the middle would cause different
 codes. When the user confirms on a device it sends `{"t":"pair_ok"}`; once a device has both sent and received

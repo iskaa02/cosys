@@ -21,6 +21,7 @@ import app.cosys.core.Hub
 import app.cosys.core.LinkPhase
 import app.cosys.core.LinkState
 import app.cosys.core.PairRequest
+import app.cosys.core.PairWindow
 import app.cosys.core.StatusMonitor
 import app.cosys.core.Store
 import app.cosys.feature.ClipSendActivity
@@ -164,17 +165,28 @@ class CosysService : LifecycleService() {
     // --- connections ---
 
     private fun handlePipe(pipe: Pipe) = thread(name = "cosys-session", isDaemon = true) {
+        var pairing = false
+        // A peer that stalls in the handshake mustn't hold the pairing slot.
+        val stalled = Runnable { thread(isDaemon = true) { pipe.close() } }
+        main.postDelayed(stalled, HANDSHAKE_MS)
         try {
             val ch = SecureChannel.respond(pipe, store.identity, deviceName) { h ->
-                if (h.mode == "pair") Hub.pair.value == null else store.isPaired(h.static)
+                if (h.mode == "pair") PairWindow.begin().also { pairing = it } else store.isPaired(h.static)
             }
+            main.removeCallbacks(stalled)
             if (ch.mode == "pair") {
-                if (!pair(ch)) { ch.close(); return@thread }
+                val paired = pair(ch)
+                pairing = false
+                PairWindow.end(paired)
+                if (!paired) { ch.close(); return@thread }
             } else store.renamePeer(ch.peerStatic, ch.peerName)
             run(ch)
         } catch (e: Exception) {
             Log.i(TAG, "connection ended: ${e.message}")
             pipe.close()
+        } finally {
+            main.removeCallbacks(stalled)
+            if (pairing) PairWindow.end(false)
         }
     }
 
@@ -343,6 +355,7 @@ class CosysService : LifecycleService() {
         const val ACTION_REFRESH = "app.cosys.REFRESH"
         private const val NOTIF_ID = 1
         private const val PAIR_NOTIF_ID = 2
+        private const val HANDSHAKE_MS = 20_000L
         private const val CH_LINK = "link"
         private const val CH_PAIR = "pairing"
         private const val TAG = "Cosys"

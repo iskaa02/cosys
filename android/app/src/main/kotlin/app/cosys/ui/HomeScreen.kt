@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -88,7 +89,7 @@ fun HomeScreen(open: (Screen) -> Unit) {
     }
 
     Page(title = "Cosys", subtitle = if (connected) "Linked with ${link.peerName}" else null) {
-        item { LinkHero(connected, link.peerName, link.transport, hasPeers = peers.isNotEmpty()) }
+        item { LinkHero(connected, link.peerName, link.transport, hasPeers = peers.isNotEmpty(), onPair = { open(Screen.Pair) }) }
 
         item {
             Row(
@@ -213,7 +214,7 @@ private class SetupRow(val icon: Int, val title: String, val body: String, val a
 fun Chevron() = Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
-private fun LinkHero(connected: Boolean, peer: String?, transport: String?, hasPeers: Boolean) {
+private fun LinkHero(connected: Boolean, peer: String?, transport: String?, hasPeers: Boolean, onPair: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val container by animateColorAsState(if (connected) scheme.primaryContainer else scheme.surfaceContainerHigh, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "hero")
     val onContainer = if (connected) scheme.onPrimaryContainer else scheme.onSurface
@@ -235,10 +236,13 @@ private fun LinkHero(connected: Boolean, peer: String?, transport: String?, hasP
                 when {
                     connected -> "Connected over ${transport ?: "Wi-Fi"}"
                     hasPeers -> "It connects by itself when your Mac is nearby and Cosys is open on it."
-                    else -> "Open Cosys on your Mac and choose Pair Phone. This phone will show a code to confirm."
+                    else -> "Both screens will show a code to confirm."
                 },
                 style = MaterialTheme.typography.bodyLarge, color = onContainer.copy(alpha = 0.8f),
             )
+            AnimatedVisibility(!connected && !hasPeers) {
+                Button(onClick = onPair, shapes = ButtonDefaults.shapes(), modifier = Modifier.padding(top = 16.dp)) { Text("Pair a Mac") }
+            }
             AnimatedVisibility(connected) {
                 Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Pill(if (transport == "Bluetooth") R.drawable.ic_bluetooth else R.drawable.ic_wifi, transport ?: "Wi-Fi")

@@ -45,7 +45,7 @@ struct PairingPanel: View {
     private var choosing: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Pair a Phone").font(.title3.weight(.semibold))
-            Text("Open Cosys on your phone. It shows up here when it's on the same Wi-Fi or nearby.")
+            Text("On your phone, open Cosys and tap Pair a Mac. It shows up here when it's on the same Wi-Fi or nearby.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             let list = model.pairCandidates
             VStack(spacing: 2) {

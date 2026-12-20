@@ -16,7 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.cosys.core.Hub
 
-enum class Screen { Home, Notifications, Hotspot, Macs }
+enum class Screen { Home, Notifications, Hotspot, Macs, Pair }
 
 @Composable
 fun CosysRoot() {
@@ -37,7 +37,8 @@ fun CosysRoot() {
             Screen.Home -> HomeScreen(open = { screen = it })
             Screen.Notifications -> NotificationsScreen(onBack = { screen = Screen.Home })
             Screen.Hotspot -> HotspotScreen(onBack = { screen = Screen.Home })
-            Screen.Macs -> MacsScreen(onBack = { screen = Screen.Home })
+            Screen.Macs -> MacsScreen(onBack = { screen = Screen.Home }, onPair = { screen = Screen.Pair })
+            Screen.Pair -> PairScreen(onBack = { screen = Screen.Home })
         }
     }
     val pair by Hub.pair.collectAsStateWithLifecycle()

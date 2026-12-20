@@ -713,6 +713,8 @@ final class AppModel {
                     s.close(); pairingSession = nil
                 }
             }
+        } catch LinkError.refused {
+            pairing = .failed("Your phone isn't accepting pairing. Open Cosys on it, go to Pair a Mac, keep that screen open and try again.")
         } catch {
             pairing = .failed(error.localizedDescription)
         }

@@ -7,6 +7,7 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.InputStream
 import java.io.OutputStream
+import java.security.MessageDigest
 import java.security.PublicKey
 
 /** A byte stream from any transport (TCP socket or BLE L2CAP socket). */
@@ -17,8 +18,11 @@ class Pipe(val input: InputStream, val output: OutputStream, val transport: Stri
 class Hello(val raw: ByteArray, val json: JSONObject) {
     val mode get() = json.optString("mode", "conn")
     val name get() = json.optString("name", "Mac")
+    val version get() = json.optInt("v")
     val static: ByteArray get() = b64d(json.getString("s"))
     val ephemeral: ByteArray get() = b64d(json.getString("e"))
+    /** In pair mode the Mac sends this hash of its ephemeral key first, and the key only after our hello. */
+    val commitment: ByteArray get() = b64d(json.getString("c"))
 }
 
 /**
@@ -56,6 +60,9 @@ class SecureChannel private constructor(
     companion object {
         const val MAX_FRAME = 16 * 1024 * 1024
 
+        /** Hello version per mode, 0 (never valid) for an unknown mode. */
+        private fun versionFor(mode: String) = when (mode) { "conn" -> 1; "pair" -> 2; else -> 0 }
+
         fun writeFrame(out: DataOutputStream, bytes: ByteArray) {
             out.writeInt(bytes.size); out.write(bytes); out.flush()
         }
@@ -74,8 +81,10 @@ class SecureChannel private constructor(
             val din = DataInputStream(pipe.input)
             val dout = DataOutputStream(pipe.output)
             val helloI = readFrame(din).let { Hello(it, JSONObject(String(it))) }
-            require(helloI.json.optString("t") == "hello" && helloI.json.optInt("v") == 1) { "not a cosys hello" }
-            if (!accept(helloI)) {
+            require(helloI.json.optString("t") == "hello") { "not a cosys hello" }
+            // Pairing without a commitment (v1) let a man in the middle search for matching codes: never accept it.
+            val known = helloI.version == versionFor(helloI.mode)
+            if (!known || !accept(helloI)) {
                 // Say why before closing, so the Mac can tell "this phone forgot me" from "the link dropped".
                 runCatching { writeFrame(dout, JSONObject().put("t", "refused").put("v", 1).put("mode", helloI.mode).toString().toByteArray()) }
                 throw SecurityException("refused ${helloI.mode} from ${helloI.name}")
@@ -83,12 +92,19 @@ class SecureChannel private constructor(
 
             val eph = Crypto.newKeyPair()
             val myHello = JSONObject()
-                .put("t", "hello").put("v", 1).put("mode", helloI.mode).put("name", myName).put("device", "android")
+                .put("t", "hello").put("v", helloI.version).put("mode", helloI.mode).put("name", myName).put("device", "android")
                 .put("s", b64(identity.publicRaw)).put("e", b64(Crypto.rawPublic(eph.public)))
                 .toString().toByteArray()
             writeFrame(dout, myHello)
 
-            val eI: PublicKey = Crypto.publicFromRaw(helloI.ephemeral)
+            val ephI = if (helloI.mode == "pair") {
+                val reveal = JSONObject(String(readFrame(din)))
+                require(reveal.optString("t") == "reveal") { "expected reveal" }
+                b64d(reveal.getString("e")).also {
+                    require(MessageDigest.isEqual(Crypto.commit(it), helloI.commitment)) { "the key doesn't match its commitment" }
+                }
+            } else helloI.ephemeral
+            val eI: PublicKey = Crypto.publicFromRaw(ephI)
             val sI: PublicKey = Crypto.publicFromRaw(helloI.static)
             val th = Crypto.sha256(helloI.raw, myHello)
             // Responder view of DH(eI,eR) || DH(sI,eR) || DH(eI,sR)

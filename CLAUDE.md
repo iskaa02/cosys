@@ -27,6 +27,7 @@ Mac ↔ Android companion (formerly "Syncer"): one-click phone hotspot from the 
 3. Normal commands: `cosys://send-clipboard`, `cosys://send-file?path=…`, `cosys://hotspot`, `cosys://hotspot-off`, `cosys://ring`, `cosys://pair`, `cosys://phone[?tab=recents|messages|contacts|keypad]`, `cosys://messages[?to=…]`, `cosys://call?number=…`, and for the widget's buttons `cosys://call-end`, `cosys://call-answer`, `cosys://media?action=toggle|next|previous`.
    `cosys://debug/widget` also renders each state of the widget's bottom slot (`cosys-widget-medium-call-dark.png`, `-media`, `-missed`, `-transfer`, `-low`, `-offline`…).
    Calls: `cosys://debug/headset?shared=1` pretends a headset is shared, `cosys://debug/fake-call?state=ringing|active|ended` shows the in-call UI. Placing real calls calls real people: test dialing on the emulator (`adb emu gsm call <n>` for incoming).
+   `cosys://debug/chat` shows a conversation's notification growing with each message.
    `cosys://debug/send-file?path=…&choice=wait|hotspot` skips the "Too big for Bluetooth" alert.
 4. Mirror test notifications: allow `com.android.shell` in the phone's allowlist, then `adb shell cmd notification post -S bigtext -t Bank otp1 "Your code is 482913"`.
 The emulator has no BLE peer and no Samsung routines: Bluetooth and the real hotspot switch need the phone.

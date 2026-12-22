@@ -63,7 +63,7 @@ codes. When the user confirms on a device it sends `{"t":"pair_ok"}`; once a dev
 | `get_hotspot_creds` | M→P | |
 | `hotspot_creds` | P→M | `ssid, pass` |
 | `clip` | both | `text`. Only ever sent because the user asked (no automatic clipboard sync). |
-| `notif` | P→M | `key, pkg, app, title, text, when, actions:[{i,title,reply}], icon?` (b64 PNG, first time per app per session) |
+| `notif` | P→M | `key, pkg, app, title, text, when, actions:[{i,title,reply}], messages?, icon?` (`icon` b64 PNG, first time per app per session). `messages`: a chat's last unread messages (2 or 3 strings, oldest first, `text` the last), which the Mac shows in one notification; `"sender: "` before each in a group |
 | `notif_rm` | both | `key` |
 | `notif_act` | M→P | `key, i, reply?` |
 | `ring` | M→P | `on` (bool) |

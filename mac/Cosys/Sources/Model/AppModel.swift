@@ -406,7 +406,8 @@ final class AppModel {
             }
             let note = MirroredNote(
                 key: key, pkg: pkg, app: m["app"] as? String ?? pkg, title: m["title"] as? String ?? "", text: m["text"] as? String ?? "",
-                when: Date(timeIntervalSince1970: (m["when"] as? Double ?? Date.now.timeIntervalSince1970 * 1000) / 1000), actions: actions
+                when: Date(timeIntervalSince1970: (m["when"] as? Double ?? Date.now.timeIntervalSince1970 * 1000) / 1000), actions: actions,
+                messages: m["messages"] as? [String] ?? []
             )
             recent.removeAll { $0.key == key }
             recent.insert(note, at: 0)
@@ -874,6 +875,16 @@ final class AppModel {
                                "since": state == "active" ? Int64(Date.now.timeIntervalSince1970 * 1000) - 42_000 : 0,
                                "actions": [["i": 0, "title": "Decline"], ["i": 1, "title": "Answer"]]])
             CallAlert.update(self)
+        case "/chat":
+            // cosys://debug/chat: a conversation's notification growing with each message, 2 s apart.
+            let said = ["hey are you home?", "I'm outside", "it's cold, hurry up", "your code is 482913"]
+            Task {
+                for i in said.indices {
+                    notifier.show(MirroredNote(key: "debug-chat", pkg: "debug", app: "Test Chat", title: "Sara", text: said[i], when: .now,
+                                               actions: [], messages: Array(said[...i].suffix(3))))
+                    try? await Task.sleep(for: .seconds(2))
+                }
+            }
         case "/settings": DebugWindow.showSettings(tab: q.first { $0.name == "tab" }?.value ?? "General")
         case "/widget": DebugWindow.renderWidgets()
         case "/send-file":

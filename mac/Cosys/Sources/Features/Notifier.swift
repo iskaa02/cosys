@@ -11,7 +11,20 @@ struct MirroredNote: Identifiable, Equatable {
     let text: String
     let when: Date
     let actions: [Action]
+    /// A chat's last unread messages, oldest first and `text` the last, when there is more than one.
+    var messages: [String] = []
     var id: String { key }
+
+    /// What the notification says: the unread messages, a line each. A banner cuts off the end, so the older
+    /// ones are kept to about a line for the newest to show.
+    var body: String {
+        guard messages.count > 1 else { return text }
+        let older = messages.dropLast().map { m in
+            let line = m.split(whereSeparator: \.isNewline).joined(separator: " ")
+            return line.count > 45 ? line.prefix(44) + "…" : line
+        }
+        return (older + [messages.last!]).joined(separator: "\n")
+    }
 
     /// A one-time code in the text, if it looks like one ("Your code is 123456", "G-123456", "رمز التحقق 1234").
     var code: String? {
@@ -53,7 +66,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         let content = UNMutableNotificationContent()
         content.title = note.title.isEmpty ? note.app : note.title
         content.subtitle = note.title.isEmpty ? "" : note.app
-        content.body = note.text
+        content.body = note.body
         content.threadIdentifier = note.pkg
         content.sound = .default
         content.userInfo = ["kind": "mirror", "key": note.key, "code": note.code ?? ""]

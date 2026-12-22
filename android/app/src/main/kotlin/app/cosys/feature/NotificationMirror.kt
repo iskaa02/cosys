@@ -29,6 +29,8 @@ import java.io.ByteArrayOutputStream
 class NotificationMirror : NotificationListenerService() {
     private val lastSent = HashMap<String, Int>()   // key -> content hash
     private val dismissedByMac = HashSet<String>()
+    private val newest = HashMap<String, Long>()    // key -> time of the last message it showed
+    private val seen = HashMap<String, Long>()      // key -> messages up to this time were dismissed or opened
 
     private val main = Handler(Looper.getMainLooper())
     private var lastBar = ""
@@ -41,6 +43,8 @@ class NotificationMirror : NotificationListenerService() {
         // Calls go to the Mac whatever the allowlist says, and only as calls. Tracked while disconnected too, so a
         // session that starts mid-call learns about it.
         if (CallWatch.isCall(sbn)) { CallWatch.posted(sbn); return }
+        // Before the checks below, and here because a removed notification comes without its extras.
+        messages(sbn.notification).lastOrNull()?.let { newest[sbn.key] = it.getLong("time") }
         if (!Hub.connected) return
         val store = Store.get(this)
         if (sbn.packageName == packageName) return
@@ -57,7 +61,8 @@ class NotificationMirror : NotificationListenerService() {
             ?: n.extras.getCharSequence(Notification.EXTRA_TITLE) ?: ""
         val text = lastMessage(n) ?: n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: n.extras.getCharSequence(Notification.EXTRA_TEXT) ?: ""
         if (title.isBlank() && text.isBlank()) return
-        val hash = (title.toString() + "|" + text).hashCode()
+        // The message's time tells a second "ok" from the first one posted again.
+        val hash = (title.toString() + "|" + text + "|" + (messages(n).lastOrNull()?.getLong("time") ?: 0)).hashCode()
         if (lastSent[sbn.key] == hash) return
         lastSent[sbn.key] = hash
 
@@ -70,6 +75,7 @@ class NotificationMirror : NotificationListenerService() {
         val msg = JSONObject()
             .put("t", "notif").put("key", sbn.key).put("pkg", sbn.packageName).put("app", appLabel(sbn.packageName))
             .put("title", title.toString()).put("text", text.toString()).put("when", sbn.postTime).put("actions", actions)
+        unread(n, seen[sbn.key] ?: 0).takeIf { it.size > 1 && it.last() == text.toString() }?.let { msg.put("messages", JSONArray(it)) }
         if (iconsSent.add(sbn.packageName)) appIcon(sbn.packageName)?.let { msg.put("icon", it) }
         Hub.send(msg)
     }
@@ -77,6 +83,9 @@ class NotificationMirror : NotificationListenerService() {
     override fun onNotificationRemoved(sbn: StatusBarNotification, map: RankingMap, reason: Int) {
         publishStatusBar()
         if (CallWatch.isCall(sbn)) CallWatch.removed(sbn)
+        // Not when the app removes it itself: some do that only to post it again with the next message.
+        val last = newest.remove(sbn.key)
+        if (last != null && reason in SEEN_REASONS) seen[sbn.key] = last
         if (lastSent.remove(sbn.key) == null) return
         if (dismissedByMac.remove(sbn.key)) return
         Hub.send(JSONObject().put("t", "notif_rm").put("key", sbn.key))
@@ -148,13 +157,24 @@ class NotificationMirror : NotificationListenerService() {
     }.getOrNull()
 
     private fun lastMessage(n: Notification): CharSequence? {
-        val msgs = n.extras.getParcelableArray(Notification.EXTRA_MESSAGES, android.os.Parcelable::class.java) ?: return null
-        val last = msgs.lastOrNull() as? Bundle ?: return null
-        val text = last.getCharSequence("text") ?: return null
-        val sender = last.getCharSequence("sender")
+        return line(n, messages(n).lastOrNull() ?: return null)
+    }
+
+    /** The messages of a chat notification (MessagingStyle), oldest first. */
+    private fun messages(n: Notification): List<Bundle> =
+        n.extras.getParcelableArray(Notification.EXTRA_MESSAGES, android.os.Parcelable::class.java)?.filterIsInstance<Bundle>().orEmpty()
+
+    private fun line(n: Notification, m: Bundle): CharSequence? {
+        val text = m.getCharSequence("text") ?: return null
+        val sender = m.getCharSequence("sender")
         val isGroup = n.extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION)
         return if (isGroup && sender != null) "$sender: $text" else text
     }
+
+    /** The last few messages since the user's own last one (it has no sender) and since [after], oldest first. */
+    private fun unread(n: Notification, after: Long): List<String> =
+        messages(n).takeLastWhile { it.getCharSequence("sender") != null && it.getLong("time") > after }
+            .mapNotNull { line(n, it)?.toString() }.takeLast(MERGED)
 
     private fun phoneInUse(): Boolean =
         getSystemService(PowerManager::class.java).isInteractive && !getSystemService(KeyguardManager::class.java).isKeyguardLocked
@@ -172,6 +192,11 @@ class NotificationMirror : NotificationListenerService() {
     }.getOrNull()
 
     companion object {
+        /** How many messages of a conversation the Mac shows in one notification. */
+        private const val MERGED = 3
+        /** Removals that mean the user saw it: swiped away, cleared, opened, or dismissed on the Mac. */
+        private val SEEN_REASONS = setOf(REASON_CANCEL, REASON_CANCEL_ALL, REASON_CLICK, REASON_LISTENER_CANCEL)
+
         @Volatile var instance: NotificationMirror? = null
         /** Apps whose icon the current Mac session already has. Reset on each new session. */
         val iconsSent: MutableSet<String> = java.util.Collections.synchronizedSet(mutableSetOf())

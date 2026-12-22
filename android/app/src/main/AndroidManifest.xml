@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Handing an app of the same person what its Mac app pushed (AppLinks.push). Only apps signed as Cosys is hold it. -->
+    <permission android:name="app.cosys.permission.PUSH" android:protectionLevel="signature" />
+    <uses-permission android:name="app.cosys.permission.PUSH" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />

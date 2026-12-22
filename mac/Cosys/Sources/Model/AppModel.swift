@@ -327,6 +327,7 @@ final class AppModel {
         lastRx = .now
         transfers.attach(s)
         let apps = AppLinks(s)
+        let pushes = AppPushes(s)
         Task { try? await s.send(macMedia.message(withArt: true)) }
         if calls.wanted { calls.loadRecents(); calls.loadContacts() }
         messages.sessionStarted()
@@ -353,6 +354,7 @@ final class AppModel {
         keepalive.cancel()
         s.close()
         apps.close()
+        pushes.close()
         transfers.detach(s)
         if session === s {
             session = nil

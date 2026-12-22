@@ -106,7 +106,7 @@ final class AppLinks {
     }
 
     /// What has come, or nil at the end of the stream.
-    private nonisolated static func read(_ socket: NWConnection, atMost n: Int) async -> Data? {
+    nonisolated static func read(_ socket: NWConnection, atMost n: Int) async -> Data? {
         await withCheckedContinuation { c in
             socket.receive(minimumIncompleteLength: 1, maximumLength: n) { data, _, _, _ in c.resume(returning: data.flatMap { $0.isEmpty ? nil : $0 }) }
         }
@@ -131,7 +131,7 @@ final class AppLinks {
     }
 
     /// A socket only this user could have put there.
-    private static func isOurSocket(_ path: String) -> Bool {
+    nonisolated static func isOurSocket(_ path: String) -> Bool {
         var info = stat()
         return lstat(path, &info) == 0 && info.st_mode & S_IFMT == S_IFSOCK && info.st_uid == getuid()
     }

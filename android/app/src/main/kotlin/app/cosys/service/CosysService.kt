@@ -297,6 +297,7 @@ class CosysService : LifecycleService() {
             "media_cmd" -> MediaBridge.command(m)
             "mac_media" -> MediaBridge.showMac(this, m)
             "app_opened", "app_ack", "app_close" -> s.apps.onMessage(m)
+            "app_push" -> AppLinks.push(this, m)
             "file_offer", "file_accept", "file_ack", "file_ok", "file_fail", "file_cancel" -> Transfers.onMessage(s.files, m)
         }
     }

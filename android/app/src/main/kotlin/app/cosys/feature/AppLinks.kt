@@ -1,5 +1,7 @@
 package app.cosys.feature
 
+import android.content.Context
+import android.content.Intent
 import android.os.ParcelFileDescriptor
 import android.system.Os
 import android.system.OsConstants
@@ -21,7 +23,7 @@ import kotlin.concurrent.thread
  * Byte streams between an app on this phone and one on the Mac (docs/PROTOCOL.md, "Apps"). Cosys copies them without
  * reading them: who may do what is between the two apps. One per session; its streams end with it.
  */
-class AppLinks(transport: String, private val send: (JSONObject) -> Boolean, private val sendRaw: (ByteArray) -> Boolean) {
+class AppLinks(val transport: String, private val send: (JSONObject) -> Boolean, private val sendRaw: (ByteArray) -> Boolean) {
     /** Bluetooth carries about 22 KB/s: more in flight would only be lag. */
     private val window = if (transport == "Bluetooth") 16 * 1024 else 256 * 1024
     private val links = ConcurrentHashMap<Int, Link>()
@@ -137,6 +139,24 @@ class AppLinks(transport: String, private val send: (JSONObject) -> Boolean, pri
 
         fun open(app: String): ParcelFileDescriptor = (current ?: throw FileNotFoundException("offline")).open(app)
 
+        /** The apps on this phone that may be pushed to, by the name their Mac app has. */
+        private val pushed = mapOf("spiker" to "app.spiker.phone")
+        const val PUSH = "app.cosys.action.PUSH"
+        const val PUSH_PERMISSION = "app.cosys.permission.PUSH"
+
+        /**
+         * What an app on the Mac pushed (`app_push`), handed to its app here whether that is running or not, as the JSON
+         * object it sent. Only an app signed as Cosys is can hear it, and only one that is named here is told.
+         */
+        fun push(context: Context, m: JSONObject) {
+            val app = pushed[m.optString("app")] ?: return
+            val data = m.optJSONObject("data") ?: return
+            context.sendBroadcast(Intent(PUSH).setPackage(app).putExtra("data", data.toString()), PUSH_PERMISSION)
+        }
+
         val mac: String? get() = Hub.link.value.peerName.takeIf { current != null }
+
+        /** How the Mac is reached now: "Bluetooth", or another way. */
+        val transport: String? get() = current?.transport
     }
 }

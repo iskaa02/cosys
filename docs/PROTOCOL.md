@@ -113,7 +113,7 @@ The phone sends `call` for notifications with category `call` from any app, what
 ## Apps
 
 Other apps of the same person can use the link, so that each doesn't need pairing and transports of its own. An app on the phone opens
-`content://app.cosys.link/<app>` (`AppLinkProvider`) and gets a socket; Cosys answers only apps signed with its own key. On the Mac the
+`content://app.cosys.link/<app>` (`AppLinkProvider`) and gets a socket (its `status` call gives the Mac's name, `mac`, and `transport`, `"Bluetooth"` or another way); Cosys answers only apps signed with its own key. On the Mac the
 name stands for a Unix socket of this user's (`AppLinks.sockets`); there is no way to name any other. So far: `spiker`, the terminal,
 whose `remote.sock` exists only while phone access is on there. Cosys copies the bytes and reads none of them: the apps prove to each
 other who they are (Spiker wants a signature from the phone's own key), and Cosys gives encryption and the certainty which Mac it is.
@@ -126,6 +126,13 @@ The phone picks `ch` and sends `app_open`. After `app_opened`, bytes go both way
 
 Each side acknowledges with `app_ack` what it has handed on, and has at most a window unacknowledged (Bluetooth 16 KB, Wi-Fi 256 KB).
 Streams end with the session: the app opens a new one.
+
+An app on the Mac can also tell its app on the phone something when that isn't connected to it. Cosys listens at the app's push
+socket (`AppPushes.sockets`; so far `spiker`'s `push.sock`, there while phone access is on) for as long as a session lasts, and
+looks for it again every 5 s when it isn't there. Each line written to it is a JSON object, at most 16 KB, sent to the phone as
+`{"t": "app_push", "app": "spiker", "data": {…}}`. The phone hands `data` to that app (`AppLinks.push`) as an explicit broadcast,
+`app.cosys.action.PUSH` with the object as the `data` extra, which wakes it. Only apps signed as Cosys is hold
+`app.cosys.permission.PUSH`, which both sending and hearing it need. Cosys keeps none of it.
 
 ## Files
 

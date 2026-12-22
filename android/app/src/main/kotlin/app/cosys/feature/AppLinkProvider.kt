@@ -26,12 +26,15 @@ class AppLinkProvider : ContentProvider() {
         return AppLinks.open(uri.lastPathSegment.orEmpty())
     }
 
-    /** "status": the connected Mac's name, or none. */
+    /** "status": the connected Mac's name, or none, and how it is reached. */
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
         check()
         // The caller is in front, so the service may be started if it isn't running.
         runCatching { CosysService.start(context!!) }
-        return Bundle().apply { putString("mac", AppLinks.mac) }
+        return Bundle().apply {
+            putString("mac", AppLinks.mac)
+            putString("transport", AppLinks.transport)
+        }
     }
 
     override fun onCreate() = true

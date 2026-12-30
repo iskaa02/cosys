@@ -44,7 +44,7 @@
 		<string>_cosys._tcp</string>
 	</array>
 	<key>NSHumanReadableCopyright</key>
-	<string>Personal use.</string>
+	<string>Copyright © 2026 iskaa02. MIT License.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Cosys finds your phone on the local network.</string>
 	<key>NSLocationUsageDescription</key>

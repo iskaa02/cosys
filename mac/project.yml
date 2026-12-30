@@ -45,7 +45,7 @@ targets:
         LSApplicationCategoryType: public.app-category.utilities
         LSMinimumSystemVersion: "26.0"
         LSUIElement: true
-        NSHumanReadableCopyright: "Personal use."
+        NSHumanReadableCopyright: "Copyright © 2026 iskaa02. MIT License."
         NSBluetoothAlwaysUsageDescription: Cosys talks to your phone over Bluetooth when you're not on the same network.
         NSLocalNetworkUsageDescription: Cosys finds your phone on the local network.
         NSBonjourServices: [_cosys._tcp]

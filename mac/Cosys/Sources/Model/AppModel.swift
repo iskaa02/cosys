@@ -905,10 +905,11 @@ final class AppModel {
             if let to = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "to" })?.value { messages.open(address: to) }
             PhoneWindow.show(tab: .messages)
         case "call":
-            // cosys://call?number=…: dials when a headset is shared, otherwise opens the keypad.
+            // cosys://call?number=…: fills in the keypad. Any web page or app can open this link, so it never calls by itself.
             let n = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "number" }?.value ?? ""
             clearMissed()
-            if calls.canCall, !n.isEmpty { calls.dial(n) } else { calls.keypadNumber = n; PhoneWindow.show(tab: .keypad) }
+            calls.keypadNumber = n
+            PhoneWindow.show(tab: .keypad)
         case "call-end": calls.end()
         case "call-answer": calls.answer()
         case "media":

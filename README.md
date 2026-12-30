@@ -19,3 +19,7 @@ It works over Wi-Fi (Bonjour) and Bluetooth LE, so it still works when the Mac h
 | `docs/` | Findings, wire protocol |
 
 See `CLAUDE.md` for build and test commands.
+
+## License
+
+MIT, see `LICENSE`. The Android app includes Google Sans Flex under the SIL Open Font License (`android/app/src/main/assets/licenses/`).

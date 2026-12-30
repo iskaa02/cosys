@@ -197,3 +197,12 @@ The Mac often gets its internet **through this same hotspot**. Any test that tur
 - Real phone: unread counts show in the conversation list; a thread of over 2,000 messages loads its newest 200. Samsung's SMS provider ignored `QUERY_ARG_LIMIT` (it returned all of them, which took long enough over Bluetooth to look broken), so reading stops at 200 in code. Same cap added to the call log.
 - Emulator: `SmsManager.sendMultipartTextMessage` from a non-default app sent a text (result OK) and it appeared in the store as a new conversation; `adb emu sms send <n> <text>` delivers incoming texts.
 - Sending a real text from the phone wasn't tested (it would text someone).
+
+## Native Mac behavior (2026-12-22, macOS 27)
+
+- A MenuBarExtra panel can't be opened from code: its `NSStatusBarButton` has no action, and `performClick`, an accessibility press and in-app mouse events all did nothing. `AppPresence.openMenuPanel` shows the same view in a panel of our own instead.
+- SwiftUI opens the Phone window for every `cosys://` link unless the scene has `.handlesExternalEvents(matching: [])`.
+- `fixedSize` text in the split view's sidebar made the whole split view taller than its window (it's measured very narrow), pushing the sidebar off the top. Use `lineLimit`.
+- A `LazyVStack` in a ScrollView with `.defaultScrollAnchor(.bottom)` stays blank if it starts empty and 200 messages arrive at once. `ConversationView` makes the ScrollView only once there are messages.
+- The call banner is our own window, so a Focus doesn't hide it. Reading the Focus state needs Apple's communication notifications entitlement, which this self-signed app can't have.
+- Bluetooth headsets are noticed through IOBluetooth connect/disconnect notifications (`HeadsetWatcher`) instead of a 3 s poll. Not yet seen with a real headset.

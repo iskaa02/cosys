@@ -1,8 +1,9 @@
 import AppKit
 import SwiftUI
 
-/// The incoming-call alert: a black, rounded panel at the top right (like an iPhone's call banner), with Decline and
+/// The incoming-call alert: a glass panel at the top right, like a system banner, with Decline and
 /// Answer always visible. Used instead of a system notification, which can't be styled and hides its buttons.
+/// It's a window of our own, so a Focus doesn't hide it (reading the Focus needs an entitlement from Apple).
 /// Shown while the phone's call is ringing; hidden when it's answered, declined or missed.
 @MainActor
 enum CallAlert {
@@ -20,14 +21,14 @@ enum CallAlert {
     private static func show(_ model: AppModel) {
         // Reaches the screen's right edge (the card keeps a margin inside it), so the slide comes from off-screen.
         let margin: CGFloat = 12
-        let size = NSSize(width: 380 + margin, height: 84)
+        let size = NSSize(width: 380 + margin * 2, height: 84 + margin * 2)
         let p = NSPanel(contentRect: .init(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         p.isFloatingPanel = true
         p.level = .statusBar
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         p.backgroundColor = .clear
         p.isOpaque = false
-        p.hasShadow = true
+        p.hasShadow = false   // the glass brings its own
         p.hidesOnDeactivate = false
         p.isMovableByWindowBackground = true
         let host = NSHostingView(rootView: CallAlertView(slide: slide).environment(model))
@@ -38,7 +39,7 @@ enum CallAlert {
         // Below the menu bar even when it hides itself (then visibleFrame reaches the top of the screen).
         let menuBar = max(screen.safeAreaInsets.top, NSStatusBar.system.thickness)
         let top = min(v.maxY, screen.frame.maxY - menuBar)
-        let end = NSPoint(x: screen.frame.maxX - size.width, y: top - size.height - 10)
+        let end = NSPoint(x: screen.frame.maxX - size.width, y: top - size.height + 2)
         // The panel stays put and its content slides in: animating the window's origin got cut short (the hosting
         // view resizes the panel), leaving it in the wrong place.
         p.setFrameOrigin(end)
@@ -46,6 +47,9 @@ enum CallAlert {
         p.orderFrontRegardless()
         DispatchQueue.main.async { withAnimation(.spring(duration: 0.45, bounce: 0.18)) { slide.shown = true } }
         NSSound(named: "Glass")?.play()
+        let who = model.calls.call.map { $0.name.isEmpty ? $0.number : $0.name } ?? ""
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
+                             userInfo: [.announcement: "Incoming call from \(who.isEmpty ? "unknown caller" : who)", .priority: NSAccessibilityPriorityLevel.high.rawValue])
         panel = p
     }
 
@@ -58,6 +62,7 @@ enum CallAlert {
 
 private struct CallAlertView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let slide: CallAlert.Slide
 
     var body: some View {
@@ -68,25 +73,25 @@ private struct CallAlertView: View {
             HStack(spacing: 12) {
                 Avatar(name: name, image: calls.photo(contact?.id), size: 48)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(name).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
+                    Text(name).font(.system(size: 16, weight: .semibold)).lineLimit(1)
                     Text(!call.number.isEmpty && call.number != name ? call.number : "Incoming call")
-                        .font(.system(size: 12)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                        .font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 8)
                 Button { calls.end() } label: { Image(systemName: "phone.down.fill") }
                     .buttonStyle(CallButtonStyle(color: .red, size: 44))
+                    .accessibilityLabel("Decline")
                     .help("Decline")
                 Button { calls.answer() } label: { Image(systemName: "phone.fill") }
                     .buttonStyle(CallButtonStyle(color: .green, size: 44))
+                    .accessibilityLabel("Answer")
                     .help("Answer")
             }
             .padding(.horizontal, 16)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(.black, in: .rect(cornerRadius: 24, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(.white.opacity(0.12)))
-            .environment(\.colorScheme, .dark)
-            .padding(.trailing, 12)
-            .offset(x: slide.shown ? 0 : 420)
+            .glassEffect(.regular, in: .rect(cornerRadius: 24, style: .continuous))
+            .padding(12)   // room for the glass's shadow
+            .offset(x: slide.shown || reduceMotion ? 0 : 420)
             .opacity(slide.shown ? 1 : 0)
         }
     }

@@ -43,15 +43,16 @@ fun PairScreen(onBack: () -> Unit) {
     Page(title = "Pair a Mac", onBack = onBack) {
         item {
             Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                MorphBadge(
-                    from = MaterialShapes.SoftBurst, to = MaterialShapes.Cookie9Sided, atEnd = tooMany, spinning = !tooMany,
-                    container = MaterialTheme.colorScheme.primaryContainer, content = MaterialTheme.colorScheme.onPrimaryContainer,
+                ShapeBadge(
+                    if (tooMany) MaterialShapes.Cookie9Sided else MaterialShapes.SoftBurst, spinning = !tooMany, size = 208.dp,
+                    container = if (tooMany) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer,
+                    content = if (tooMany) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer,
                     icon = R.drawable.ic_laptop_mac,
                 )
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(32.dp))
                 Text(
                     if (tooMany) "Pairing stopped" else "Waiting for your Mac",
-                    style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(

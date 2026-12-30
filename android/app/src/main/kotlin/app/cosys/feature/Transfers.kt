@@ -1,6 +1,5 @@
 package app.cosys.feature
 
-import android.app.DownloadManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -356,10 +355,19 @@ object Transfers {
             completed.add(inc.id); if (completed.size > 50) completed.remove(completed.first())
             inc.dir.deleteRecursively()
             (link ?: l).send(JSONObject().put("t", "file_ok").put("id", inc.id))
-            val open = if (saved.size == 1) Intent(Intent.ACTION_VIEW).setDataAndType(saved[0], mime(inc.files[0].name))
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-            else Intent(DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val open = OpenFileActivity.intent(app, saved.singleOrNull(), saved.singleOrNull()?.let { mime(inc.files[0].name) })
             done(inc.id, "Received ${inc.title}", "From ${Hub.link.value.peerName ?: "your Mac"} · Downloads/Cosys", open)
+        }
+    }
+
+    /** Debug builds (ReceivedDebugReceiver): saves [text] and shows its notification as if a Mac had sent it. */
+    internal fun debugReceived(ctx: Context, name: String, text: String) {
+        init(ctx)
+        io.execute {
+            val part = File.createTempFile("debug", null, app.cacheDir).apply { writeText(text) }
+            val uri = save(InFile(safeName(name), part.length(), "", part))
+            part.delete()
+            done(newId(), "Received $name", "Debug · Downloads/Cosys", OpenFileActivity.intent(app, uri, mime(name)))
         }
     }
 

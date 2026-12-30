@@ -1,5 +1,7 @@
 package app.cosys.ui
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -49,7 +51,7 @@ fun MacsScreen(onBack: () -> Unit, onPair: () -> Unit) {
             }
         }
         item {
-            Button(onClick = onPair, shapes = ButtonDefaults.shapes(), modifier = Modifier.padding(start = 16.dp, top = 16.dp)) { Text("Pair a Mac") }
+            Button(onClick = onPair, shapes = ButtonDefaults.shapes(), modifier = Modifier.padding(top = 16.dp).fillMaxWidth().heightIn(min = 64.dp)) { Text("Pair a Mac", style = MaterialTheme.typography.titleLarge) }
         }
         item {
             Text(

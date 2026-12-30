@@ -41,7 +41,38 @@ final class MessageCenter {
     @ObservationIgnored private(set) var wanted = false
     @ObservationIgnored private var refCount = 0
 
+    /// A contact's name for an address, to match a notification's sender to a conversation.
+    @ObservationIgnored var contactName: (String) -> String? = { _ in nil }
+    /// The sender to open once their conversation is known.
+    @ObservationIgnored private var pendingSender: String?
+
     // MARK: Requests
+
+    func compose() { pendingSender = nil; selected = nil; composingTo = "" }
+
+    /// The user picked a conversation from the list.
+    func select(_ id: Int64?) { pendingSender = nil; composingTo = nil; selected = id }
+
+    /// Opens the conversation a notification came from. Its title is a contact's name or a number, and the
+    /// conversations and contacts may still be loading, so it's tried again as they arrive.
+    func open(sender: String) {
+        composingTo = nil
+        let who = sender.filter { !$0.unicodeScalars.contains { $0.properties.isBidiControl } }.trimmingCharacters(in: .whitespaces)
+        pendingSender = who
+        resolveSender()
+        loadThreads()
+        // Not much later: by then the user is reading something else.
+        Task { try? await Task.sleep(for: .seconds(15)); if pendingSender == who { pendingSender = nil } }
+    }
+
+    func resolveSender() {
+        guard let who = pendingSender, !who.isEmpty else { return }
+        let key = who.contains(where: \.isLetter) ? "" : CallCenter.key(who)
+        guard let t = threads.first(where: { $0.address == who || (!key.isEmpty && CallCenter.key($0.address) == key) || contactName($0.address) == who }) else { return }
+        pendingSender = nil
+        composingTo = nil
+        selected = t.id
+    }
 
     func loadThreads() {
         wanted = true
@@ -83,6 +114,7 @@ final class MessageCenter {
                        snippet: $0["snippet"] as? String ?? "", date: Self.date($0["date"]),
                        unread: $0["unread"] as? Int ?? 0, fromMe: $0["out"] as? Bool ?? false)
             }
+            resolveSender()
         case "sms_thread":
             allowed = m["allowed"] as? Bool ?? allowed
             let id = (m["thread"] as? NSNumber)?.int64Value ?? 0

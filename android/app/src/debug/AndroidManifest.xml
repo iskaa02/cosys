@@ -3,5 +3,7 @@
     <application>
         <!-- Only the shell (adb) holds DUMP, so other apps can't use this to place calls. -->
         <receiver android:name="app.cosys.debug.CallsDebugReceiver" android:exported="true" android:permission="android.permission.DUMP" />
+        <receiver android:name="app.cosys.debug.ReceivedDebugReceiver" android:exported="true" android:permission="android.permission.DUMP" />
+        <receiver android:name="app.cosys.debug.DemoReceiver" android:exported="true" android:permission="android.permission.DUMP" />
     </application>
 </manifest>

@@ -80,6 +80,15 @@
             </intent-filter>
         </activity>
 
+        <!-- Invisible: opens a received file from its notification, then closes. -->
+        <activity
+            android:name=".feature.OpenFileActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Cosys.Invisible"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:noHistory="true" />
+
         <service
             android:name=".service.CosysService"
             android:exported="false"

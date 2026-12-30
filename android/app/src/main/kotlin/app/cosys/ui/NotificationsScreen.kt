@@ -1,5 +1,6 @@
 package app.cosys.ui
 
+import androidx.compose.foundation.layout.Box
 import android.content.Intent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -13,10 +14,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -122,15 +122,11 @@ fun NotificationsScreen(onBack: () -> Unit) {
                 ),
                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
             )
-            Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                listOf("All", "On", "Off").forEachIndexed { i, label ->
-                    FilterChip(selected = filter == i, onClick = { filter = i }, label = { Text(label) })
-                }
-            }
+            Choice(listOf("All", "On", "Off"), filter, { filter = it }, Modifier.padding(top = 4.dp, bottom = 12.dp))
         }
         val list = apps
         if (list == null) {
-            item { LoadingIndicator(Modifier.padding(32.dp).size(48.dp)) }
+            item { Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { ContainedLoadingIndicator(Modifier.size(72.dp)) } }
         } else {
             val on = allowed.orEmpty()
             val shown = list.filter { query.isBlank() || it.label.contains(query, ignoreCase = true) }

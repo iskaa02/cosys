@@ -1,5 +1,6 @@
 package app.cosys.ui
 
+import androidx.compose.foundation.layout.heightIn
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.widget.Toast
@@ -61,35 +62,30 @@ fun HotspotScreen(onBack: () -> Unit) {
     Page(title = "Hotspot", onBack = onBack) {
         item {
             val scheme = MaterialTheme.colorScheme
-            Card(color = if (on) scheme.primaryContainer else scheme.surfaceContainer) {
+            val ink = if (on) scheme.onPrimaryContainer else scheme.onSurface
+            Card(color = if (on) scheme.primaryContainer else scheme.surfaceContainerHigh, corner = 44.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    MorphBadge(
-                        MaterialShapes.Circle, MaterialShapes.Clover8Leaf, atEnd = on, spinning = status.hotspot == "enabling",
+                    ShapeBadge(
+                        if (on) MaterialShapes.Clover8Leaf else MaterialShapes.Circle, spinning = status.hotspot == "enabling",
                         container = if (on) scheme.primary else scheme.secondaryContainer,
                         content = if (on) scheme.onPrimary else scheme.onSecondaryContainer,
-                        icon = if (on) R.drawable.ic_wifi_tethering else R.drawable.ic_wifi_tethering_off, size = 64.dp,
+                        icon = if (on) R.drawable.ic_wifi_tethering else R.drawable.ic_wifi_tethering_off, size = 96.dp,
                     )
-                    Column(Modifier.padding(start = 16.dp).weight(1f)) {
-                        Text(
-                            when (status.hotspot) { "on" -> "Hotspot is on"; "enabling" -> "Turning on…"; "disabling" -> "Turning off…"; "failed" -> "Couldn't start"; else -> "Hotspot is off" },
-                            style = MaterialTheme.typography.titleLarge,
-                        )
-                        Text(
-                            "Your Mac turns it on and joins with one click.",
-                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    Column(Modifier.padding(start = 20.dp).weight(1f)) {
+                        Text(hotspotState(status.hotspot), style = MaterialTheme.typography.headlineMedium, color = ink)
+                        Text("Your Mac turns it on and joins with one click.", style = MaterialTheme.typography.bodyMedium, color = ink.copy(alpha = 0.8f))
                     }
                 }
                 Spacer(Modifier.height(16.dp))
                 val switching = status.hotspot == "enabling" || status.hotspot == "disabling"
                 if (on) FilledTonalButton(
                     onClick = { HotspotTrigger.fire(ctx, false) }, shapes = ButtonDefaults.shapes(), enabled = !switching,
-                    modifier = Modifier.fillMaxWidth().height(56.dp),
-                ) { Text("Turn off") }
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
+                ) { Text("Turn off", style = MaterialTheme.typography.titleLarge) }
                 else Button(
                     onClick = { HotspotTrigger.fire(ctx, true) }, shapes = ButtonDefaults.shapes(), enabled = !switching,
-                    modifier = Modifier.fillMaxWidth().height(56.dp),
-                ) { Text("Turn on") }
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
+                ) { Text("Turn on", style = MaterialTheme.typography.titleLarge) }
             }
         }
 

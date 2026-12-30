@@ -1,5 +1,7 @@
 package app.cosys.ui
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,7 +24,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.cosys.R
@@ -41,25 +42,24 @@ fun PairSheet(req: PairRequest) {
             Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            MorphBadge(
-                from = MaterialShapes.Cookie9Sided, to = MaterialShapes.Cookie9Sided, atEnd = true, spinning = !req.waitingForMac,
-                container = MaterialTheme.colorScheme.primaryContainer, content = MaterialTheme.colorScheme.onPrimaryContainer,
-                icon = R.drawable.ic_laptop_mac, size = 72.dp,
+            ShapeBadge(
+                if (req.waitingForMac) MaterialShapes.Sunny else MaterialShapes.Cookie9Sided, spinning = !req.waitingForMac,
+                container = MaterialTheme.colorScheme.primary, content = MaterialTheme.colorScheme.onPrimary,
+                icon = R.drawable.ic_laptop_mac, size = 96.dp,
             )
             Spacer(Modifier.height(20.dp))
-            Text("Pair with ${req.macName}?", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+            Text("Pair with ${req.macName}?", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
             Text(
                 "Check that your Mac shows the same code.",
                 style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(24.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 req.code.chunked(3).forEach {
-                    Text(
-                        it, style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum", letterSpacing = MaterialTheme.typography.displayLarge.letterSpacing),
-                        fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary,
-                    )
+                    Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
+                        Text(it, style = MaterialTheme.typography.displayMedium.copy(fontFeatureSettings = "tnum"), maxLines = 1, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+                    }
                 }
             }
             Spacer(Modifier.height(32.dp))

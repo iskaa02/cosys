@@ -10,7 +10,8 @@ final class CallCenter {
     struct Headset: Hashable { let addr: String; let name: String }
 
     struct Recent: Identifiable, Hashable {
-        let id: Int
+        /// From the call itself, not its place in the list, so a selection stays on its call when the list reloads.
+        let id: String
         let number: String, name: String, type: String, label: String
         let date: Date
         let duration: Int
@@ -42,6 +43,10 @@ final class CallCenter {
     /// The Phone window's tab and keypad, here so URLs can set them.
     var tab: PhoneTab = .recents
     var keypadNumber = ""
+    var selectedRecent: Recent.ID?
+    var selectedContact: Contact.ID?
+    /// Goes up each time Edit > Find is chosen.
+    var findRequest = 0
     private(set) var phoneHeadsets: [Headset] = []
     private(set) var macHeadsets: [Headset] = []
     /// Whether the phone allows calls (nil until it says).
@@ -86,7 +91,7 @@ final class CallCenter {
 
     // MARK: Headsets on this Mac
 
-    /// Connected Bluetooth devices, by address. Cheap; called every few seconds.
+    /// Connected Bluetooth devices, by address. Called when one connects or disconnects (HeadsetWatcher).
     func refreshMacHeadsets() {
         let devices = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
         let now = devices.filter { $0.isConnected() }.compactMap { d -> Headset? in
@@ -110,8 +115,8 @@ final class CallCenter {
         case "calls":
             loadingRecents = false
             allowed = m["allowed"] as? Bool ?? allowed
-            recents = (m["items"] as? [[String: Any]] ?? []).enumerated().map { i, r in
-                Recent(id: i, number: r["number"] as? String ?? "", name: r["name"] as? String ?? "", type: r["type"] as? String ?? "in",
+            recents = (m["items"] as? [[String: Any]] ?? []).map { r in
+                Recent(id: "\((r["date"] as? NSNumber)?.int64Value ?? 0)-\(r["number"] as? String ?? "")-\(r["type"] as? String ?? "")", number: r["number"] as? String ?? "", name: r["name"] as? String ?? "", type: r["type"] as? String ?? "in",
                        label: r["label"] as? String ?? "",
                        date: Date(timeIntervalSince1970: ((r["date"] as? NSNumber)?.doubleValue ?? 0) / 1000),
                        duration: (r["dur"] as? NSNumber)?.intValue ?? 0, slot: r["slot"] as? Int,
@@ -189,6 +194,18 @@ final class CallCenter {
 
     /// Numbers compare by their last 9 digits, so "+218 91 234 5678" matches "091-2345678".
     static func key(_ number: String) -> String { String(number.filter(\.isNumber).suffix(9)) }
+
+    /// Who the Call menu would call: whatever is selected or typed in the current tab.
+    func target(message: MessageCenter) -> (name: String, number: String)? {
+        let number: String? = switch tab {
+        case .recents: recents.first { $0.id == selectedRecent }?.number
+        case .messages: message.selected.flatMap { id in message.threads.first { $0.id == id }?.address }.flatMap { MessagesPane.canReply($0) ? $0 : nil }
+        case .contacts: contacts.first { $0.id == selectedContact }?.phones.first?.number
+        case .keypad: keypadNumber
+        }
+        guard let number, !number.isEmpty else { return nil }
+        return (contact(for: number)?.name ?? number, number)
+    }
 
     var canCall: Bool { shared != nil && allowed != false && call == nil }
 

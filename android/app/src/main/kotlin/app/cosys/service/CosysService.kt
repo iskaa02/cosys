@@ -20,6 +20,7 @@ import app.cosys.R
 import app.cosys.core.Hub
 import app.cosys.core.LinkPhase
 import app.cosys.core.LinkState
+import app.cosys.core.MacInfo
 import app.cosys.core.PairRequest
 import app.cosys.core.PairWindow
 import app.cosys.core.StatusMonitor
@@ -30,6 +31,7 @@ import app.cosys.feature.FindPhone
 import app.cosys.feature.HotspotTrigger
 import app.cosys.feature.NotificationMirror
 import app.cosys.feature.Transfers
+import app.cosys.feature.MacAlerts
 import app.cosys.feature.MediaBridge
 import app.cosys.feature.CallWatch
 import app.cosys.feature.Calls
@@ -221,6 +223,7 @@ class CosysService : LifecycleService() {
         val s = Session(ch)
         active?.close()
         active = s
+        MacInfo.clear()
         Hub.sender = s::send
         NotificationMirror.iconsSent.clear()
         Hub.link.value = LinkState(LinkPhase.Connected, ch.peerName, ch.transport)
@@ -264,6 +267,7 @@ class CosysService : LifecycleService() {
             if (active === s) {
                 active = null
                 Hub.sender = null
+                MacInfo.clear()
                 Hub.link.value = LinkState(LinkPhase.Waiting)
             }
         }
@@ -296,6 +300,8 @@ class CosysService : LifecycleService() {
             "calls_get", "contacts_get", "contact_photo", "dial", "call_end", "call_answer" -> Calls.onMessage(m)
             "media_cmd" -> MediaBridge.command(m)
             "mac_media" -> MediaBridge.showMac(this, m)
+            "mac_stats", "mac_awake", "mac_info" -> MacInfo.onMessage(m)
+            "mac_alert" -> MacAlerts.show(this, m)
             "app_opened", "app_ack", "app_close" -> s.apps.onMessage(m)
             "app_push" -> AppLinks.push(this, m)
             "file_offer", "file_accept", "file_ack", "file_ok", "file_fail", "file_cancel" -> Transfers.onMessage(s.files, m)
@@ -321,6 +327,7 @@ class CosysService : LifecycleService() {
         })
         HotspotTrigger.createChannel(this)
         FindPhone.createChannel(this)
+        MacAlerts.createChannel(this)
     }
 
     private fun buildNotification(state: LinkState): Notification {

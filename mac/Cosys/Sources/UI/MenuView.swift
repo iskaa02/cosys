@@ -3,6 +3,7 @@ import SwiftUI
 /// The menu bar panel.
 struct MenuView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var dropTargeted = false
 
     var body: some View {
@@ -24,6 +25,7 @@ struct MenuView: View {
         }
         .padding(16)
         .frame(width: 344)
+        .background(WindowReader { AppPresence.menuPanels.add($0) })
         .dropDestination(for: URL.self) { urls, _ in
             guard model.pairedPhone != nil, model.pairing == .none else { return false }
             model.sendFiles(urls.filter(\.isFileURL))
@@ -46,11 +48,11 @@ struct MenuView: View {
                     .padding(.horizontal, 14).padding(.vertical, 8)
                     .glassEffect(.regular, in: .capsule)
                     .padding(.bottom, 52)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .animation(.spring(duration: 0.35), value: model.flash)
-        .animation(.spring(duration: 0.4), value: model.pairing)
+        .animation(reduceMotion ? .default : .spring(duration: 0.35), value: model.flash)
+        .animation(reduceMotion ? .default : .spring(duration: 0.4), value: model.pairing)
         .task(id: model.flash) {
             guard model.flash != nil else { return }
             try? await Task.sleep(for: .seconds(2))
@@ -95,6 +97,8 @@ private struct PhoneHeader: View {
                             .padding(.trailing, -8)
                     }
                     Image(systemName: p.net == "wifi" ? "wifi" : "cellularbars", variableValue: p.signal < 0 ? nil : Double(p.signal) / 4)
+                        .accessibilityLabel(p.net == "wifi" ? "Wi-Fi" : "Mobile signal")
+                        .accessibilityValue(p.signal < 0 ? "" : "\(p.signal) of 4 bars")
                         .help(p.net == "wifi" ? "Wi-Fi" : (p.carrier.isEmpty ? "Mobile" : p.carrier))
                     HStack(spacing: 4) {
                         Image(systemName: snapshot(p).batterySymbol)
@@ -102,6 +106,9 @@ private struct PhoneHeader: View {
                             .foregroundStyle((0..<20).contains(p.battery) && !p.charging ? Color.red : Color.primary)
                         Text(p.battery >= 0 ? "\(p.battery)%" : "–").monospacedDigit()
                     }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(p.charging ? "Battery, charging" : "Battery")
+                    .accessibilityValue(p.battery >= 0 ? "\(p.battery)%" : "Unknown")
                 }
                 .font(.callout)
                 .foregroundStyle(.secondary)
@@ -233,12 +240,13 @@ private struct MediaCard: View {
             }
             Spacer(minLength: 4)
             HStack(spacing: 2) {
-                Button { model.phoneMediaCommand("prev") } label: { Image(systemName: "backward.fill") }
+                Button { model.phoneMediaCommand("prev") } label: { Image(systemName: "backward.fill") }.accessibilityLabel("Previous").help("Previous")
                 Button { model.phoneMediaCommand("toggle") } label: {
                     Image(systemName: media.playing ? "pause.fill" : "play.fill").font(.system(size: 17)).frame(width: 22)
                         .contentTransition(.symbolEffect(.replace))
                 }
-                Button { model.phoneMediaCommand("next") } label: { Image(systemName: "forward.fill") }
+                .accessibilityLabel(media.playing ? "Pause" : "Play").help(media.playing ? "Pause" : "Play")
+                Button { model.phoneMediaCommand("next") } label: { Image(systemName: "forward.fill") }.accessibilityLabel("Next").help("Next")
             }
             .buttonStyle(.borderless)
             .font(.system(size: 13))
@@ -358,6 +366,7 @@ private struct TransferRow: View {
         HStack(spacing: 10) {
             Image(systemName: item.outgoing ? "arrow.up.circle.fill" : "arrow.down.circle.fill")
                 .font(.system(size: 20)).foregroundStyle(Color.accentColor)
+                .accessibilityLabel(item.outgoing ? "Sending" : "Receiving")
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.title).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
                 if showsBar { ProgressView(value: Double(item.done), total: Double(max(item.total, 1))).controlSize(.small) }
@@ -369,7 +378,7 @@ private struct TransferRow: View {
             }
             Spacer(minLength: 4)
             Button { model.transfers.cancel(item.id) } label: { Image(systemName: "xmark.circle.fill") }
-                .buttonStyle(.borderless).foregroundStyle(.secondary).help("Cancel")
+                .buttonStyle(.borderless).foregroundStyle(.secondary).accessibilityLabel("Cancel \(item.title)").help("Cancel")
         }
         .padding(10)
         .background(.fill.quaternary, in: .rect(cornerRadius: 14, style: .continuous))
@@ -394,6 +403,7 @@ private struct TransferRow: View {
 
 private struct RecentList: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -406,7 +416,7 @@ private struct RecentList: View {
             }
             .padding(.horizontal, 4)
             ForEach(model.recent.prefix(4)) { note in
-                NoteRow(note: note).transition(.opacity.combined(with: .move(edge: .top)))
+                NoteRow(note: note).transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
             }
         }
         .animation(.smooth, value: model.recent)
@@ -454,6 +464,10 @@ private struct NoteRow: View {
         .padding(8)
         .background(hover ? AnyShapeStyle(.fill.quaternary) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 12, style: .continuous))
         .onHover { hover = $0 }
+        .accessibilityElement(children: .contain)
+        // The dismiss button only shows under the pointer.
+        .accessibilityAction(named: "Dismiss") { model.dismissOnPhone(note.key) }
+        .contextMenu { Button("Dismiss") { model.dismissOnPhone(note.key) } }
     }
 }
 
@@ -467,7 +481,7 @@ private struct FooterBar: View {
             Divider()
             HStack {
                 Button("Settings…") {
-                    NSApp.activate()
+                    AppPresence.prepareForWindow()
                     openSettings()
                 }
                 Spacer()

@@ -116,9 +116,12 @@ final class AppModel {
     let notifier = Notifier()
     let transfers = Transfers()
     let macMedia = MacMedia()
+    let macControls = MacControls()
+    let macAlerts = MacAlerts()
     let proximity = ProximityLock()
     let calls = CallCenter()
     let messages = MessageCenter()
+    @ObservationIgnored private var headsets: HeadsetWatcher?
     /// SwiftUI's openWindow, set by the menu bar label.
     @ObservationIgnored var openWindowAction: ((String) -> Void)?
     private(set) var phoneMedia: PhoneMedia?
@@ -176,7 +179,11 @@ final class AppModel {
         // After sleep or a network change the old connection usually dies without an error. Check it right away
         // instead of waiting for the 60 s keepalive, and look for the phone on the new network.
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.lan.restart(); self?.checkAlive() }
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.lan.restart(); self.checkAlive()
+                if self.headsets != nil { self.calls.refreshMacHeadsets() }
+            }
         }
         pathMonitor.pathUpdateHandler = { [weak self] path in
             let key = "\(path.status)|" + path.availableInterfaces.map(\.name).joined(separator: ",")
@@ -184,12 +191,24 @@ final class AppModel {
             Task { @MainActor in self?.networkChanged(key); self?.onlineChanged(online) }
         }
         macMedia.onChange = { [weak self] m in self?.send(m) }
+        macControls.send = { [weak self] m in self?.send(m) }
+        macControls.sendFiles = { [weak self] urls in self?.transfers.send(urls, choice: "wait") }
+        macControls.overBluetooth = { [weak self] in self?.transport == "Bluetooth" }
+        macControls.onEvent = { [weak self] m in self?.macAlerts.event(m) }
+        macAlerts.send = { [weak self] m in
+            guard let self, self.session != nil else { return false }
+            self.send(m)
+            return true
+        }
+        macAlerts.start()
         calls.send = { [weak self] m in self?.send(m) }
         calls.isConnected = { [weak self] in self?.session != nil }
         calls.sims = { [weak self] in self?.phone?.sims ?? [] }
         messages.send = { [weak self] m in self?.send(m) }
+        messages.contactName = { [weak self] in self?.calls.contact(for: $0)?.name }
         messages.isConnected = { [weak self] in self?.session != nil }
         if macMedia.enabled { macMedia.start() }
+        refreshLoginItem()
         Task { [weak self] in
             var n = 0
             while let self {
@@ -198,7 +217,7 @@ final class AppModel {
                 self.proximity.tick()
                 if n % 2 == 0, self.transport == "Bluetooth" { self.ble?.readConnectedRSSI() }
                 if n % 5 == 0 { self.updateHotspotUsage() }
-                if n % 3 == 0 { self.calls.refreshMacHeadsets() }
+                if n % 60 == 0 { self.headsets?.register() }
                 // Calls, transfers and media change without a status message; writeSnapshot only reloads widgets when it matters.
                 if n % 2 == 0 { self.writeSnapshot() }
             }
@@ -237,6 +256,8 @@ final class AppModel {
             if b.verified.contains(id) || (b.phones.count == 1 && !self.otherPhoneSeen) { self.proximity.heard(rssi) }
         }
         ble = b
+        headsets = HeadsetWatcher { [weak self] in self?.calls.refreshMacHeadsets() }
+        calls.refreshMacHeadsets()
     }
 
     // MARK: Connection loop
@@ -331,6 +352,8 @@ final class AppModel {
         Task { try? await s.send(macMedia.message(withArt: true)) }
         if calls.wanted { calls.loadRecents(); calls.loadContacts() }
         messages.sessionStarted()
+        macControls.stop()
+        macControls.start()
         let keepalive = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(20))
@@ -362,6 +385,7 @@ final class AppModel {
             ringing = false
             statusIcons = []; moreNotifs = 0
             phoneMedia = nil
+            macControls.stop()
             calls.sessionEnded()
             messages.sessionEnded()
             writeSnapshot()
@@ -390,8 +414,7 @@ final class AppModel {
             let text = m["text"] as? String ?? ""
             // A toast while waiting for the hotspot credentials means the phone has none.
             credsWaiter?.resume(returning: HotspotCreds(ssid: "", pass: "")); credsWaiter = nil
-            flash = text
-            notifier.notice(vault.phone?.name ?? "Phone", text)
+            say(text, title: vault.phone?.name ?? "Phone")
         case "clip":
             let text = m["text"] as? String ?? ""
             NSPasteboard.general.clearContents()
@@ -431,8 +454,9 @@ final class AppModel {
             transfers.onMessage(m, from: s)
         case "media": phoneMediaChanged(m)
         case "mac_media_cmd": macMedia.command(m["action"] as? String ?? "", pos: (m["pos"] as? NSNumber)?.int64Value)
+        case "mac_watch", "mac_awake_set", "mac_do": macControls.onMessage(m)
         case "call": calls.callChanged(m); callChanged(m)
-        case "headsets", "calls", "contacts", "contact_photo": calls.onMessage(m)
+        case "headsets", "calls", "contacts", "contact_photo": calls.onMessage(m); messages.resolveSender()
         case "sms_threads", "sms_thread", "sms_sent", "sms_changed": messages.onMessage(m)
         case "join_hotspot":
             // The phone wants to send something too big for Bluetooth: join its hotspot so the session moves to Wi-Fi.
@@ -562,6 +586,28 @@ final class AppModel {
 
     // MARK: Actions
 
+    /// Confirms something in the menu panel, or in a notification when the panel isn't open to show it.
+    func say(_ text: String, title: String = "Cosys", detail: String? = nil) {
+        if AppPresence.menuPanelVisible { flash = text }
+        else if let detail { notifier.confirm(text, detail) }
+        else { notifier.confirm(title, text) }
+    }
+
+    private static let smsApps: Set<String> = ["com.samsung.android.messaging", "com.google.android.apps.messaging", "com.android.mms", "com.android.messaging"]
+
+    /// A mirrored notification was clicked: a text opens its conversation, anything else the menu panel, which lists it.
+    func openNotification(pkg: String, title: String) {
+        guard Self.smsApps.contains(pkg) else { AppPresence.openMenuPanel(); return }
+        messages.open(sender: title)
+        PhoneWindow.show(tab: .messages)
+    }
+
+    /// Fetches everything the Phone window shows again.
+    func refreshPhoneData() {
+        calls.loadRecents(); calls.loadContacts(); messages.loadThreads()
+        if let id = messages.selected { messages.loadThread(id) }
+    }
+
     /// Sends files to the phone (Send File… button, drag and drop, cosys://send-file?path=…).
     func sendFiles(_ urls: [URL]) { transfers.send(urls) }
 
@@ -575,13 +621,14 @@ final class AppModel {
         if panel.runModal() == .OK { sendFiles(panel.urls) }
     }
 
-    func sendClipboard() {
-        guard let text = NSPasteboard.general.string(forType: .string), !text.isEmpty else { flash = "Clipboard is empty"; return }
+    /// [quiet]: whoever asked confirms it itself, so only problems are shown.
+    func sendClipboard(quiet: Bool = false) {
+        guard let text = NSPasteboard.general.string(forType: .string), !text.isEmpty else { say("Clipboard is empty"); return }
         // Frames are capped at 16 MiB, and 1 MB already takes about 10 s over Bluetooth.
-        guard text.utf8.count <= 1_000_000 else { flash = "Too big to send (over 1 MB)"; return }
-        guard session != nil else { flash = "Phone isn't connected"; return }
+        guard text.utf8.count <= 1_000_000 else { say("Clipboard is too big to send (over 1 MB)"); return }
+        guard session != nil else { say("Phone isn't connected"); return }
         send(["t": "clip", "text": text])
-        flash = "Sent to \((vault.phone?.name ?? "phone").ltrIsolated)"
+        if !quiet { say("Clipboard sent to \((vault.phone?.name ?? "phone").ltrIsolated)") }
     }
 
     func toggleRing() {
@@ -607,9 +654,20 @@ final class AppModel {
 
     /// One click: turn the phone's hotspot on and join it.
     func connectViaPhone() async {
+        guard hotspotFlow != .enabling, hotspotFlow != .joining else { return }
+        await runHotspotFlow()
+        // The panel shows how it went; started from anywhere else, a notification has to.
+        guard !AppPresence.menuPanelVisible else { return }
+        let name = (vault.phone?.name ?? "your phone").ltrIsolated
+        switch hotspotFlow {
+        case .failed(let why): notifier.notice("Couldn't connect through \(name)", why)
+        case .joined: notifier.confirm("Connected", "This Mac is online through \(name).")
+        default: break
+        }
+    }
+
+    private func runHotspotFlow() async {
         guard let s = session else { hotspotFlow = .failed("Your phone isn't connected"); return }
-        if case .enabling = hotspotFlow { return }
-        if case .joining = hotspotFlow { return }
         hotspotFlow = .enabling
         LocationGate.shared.request()
         // Always ask: the password may have changed on the phone. The saved copy is only a fallback for no answer.
@@ -813,18 +871,26 @@ final class AppModel {
     /// The user saw the missed calls (opened Recents or called back).
     func clearMissed() { guard missed != nil else { return }; missed = nil; writeSnapshot() }
 
+    /// macOS remembers the login item by where the app was, so an app that moved to Applications registers again.
+    func refreshLoginItem() {
+        let path = Bundle.main.bundlePath
+        guard path.hasPrefix("/Applications/"), UserDefaults.standard.string(forKey: "loginItemPath") != path else { return }
+        if launchAtLogin { launchAtLogin = false; launchAtLogin = true }
+        UserDefaults.standard.set(path, forKey: "loginItemPath")
+    }
+
     var launchAtLogin: Bool {
         get { SMAppService.mainApp.status == .enabled }
         set { try? newValue ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister() }
     }
 
-    /// cosys://hotspot, cosys://hotspot-off, cosys://send-clipboard, cosys://send-file[?path=…&path=…], cosys://ring, cosys://pair,
+    /// cosys://hotspot, cosys://hotspot-off, cosys://send-clipboard[?quiet=1], cosys://send-file[?path=…&path=…], cosys://ring, cosys://pair,
     /// and for the widget's buttons cosys://call-end, cosys://call-answer, cosys://media?action=…
     func open(url: URL) {
         switch url.host() {
         case "hotspot": Task { await connectViaPhone() }
         case "hotspot-off": turnOffHotspot()
-        case "send-clipboard": sendClipboard()
+        case "send-clipboard": sendClipboard(quiet: url.query()?.contains("quiet=1") == true)
         case "send-file":
             let paths = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.filter { $0.name == "path" }.compactMap(\.value) ?? []
             if paths.isEmpty { chooseFilesToSend() } else { sendFiles(paths.map { URL(fileURLWithPath: $0) }) }
@@ -885,6 +951,11 @@ final class AppModel {
                     try? await Task.sleep(for: .seconds(2))
                 }
             }
+        case "/open-note":
+            // cosys://debug/open-note?pkg=…&title=…: what clicking that notification does.
+            openNotification(pkg: q.first { $0.name == "pkg" }?.value ?? "", title: q.first { $0.name == "title" }?.value ?? "")
+        case "/mac-alert": macAlerts.test(q.first { $0.name == "kind" }?.value ?? "heat")
+        case "/say": say(q.first { $0.name == "text" }?.value ?? "Test")
         case "/settings": DebugWindow.showSettings(tab: q.first { $0.name == "tab" }?.value ?? "General")
         case "/widget": DebugWindow.renderWidgets()
         case "/send-file":

@@ -117,8 +117,8 @@ final class Transfers {
             guard v?.isRegularFile == true, let size = v?.fileSize else { skipped += 1; continue }
             files.append(OutFile(url: u, name: u.lastPathComponent, size: Int64(size)))
         }
-        guard !files.isEmpty else { model?.flash = skipped > 0 ? "Folders can't be sent yet" : "Nothing to send"; return }
-        guard let s = session else { model?.flash = "Phone isn't connected"; return }
+        guard !files.isEmpty else { model?.say(skipped > 0 ? "Folders can't be sent yet" : "Nothing to send"); return }
+        guard let s = session else { model?.say("Phone isn't connected"); return }
         let total = files.reduce(0) { $0 + $1.size }
         let title = files.count == 1 ? files[0].name : "\(files.count) files"
         if s.transport == "Bluetooth", total >= Self.smallBytes {
@@ -136,7 +136,7 @@ final class Transfers {
         let o = Outgoing(id: Self.newId(), files: files)
         queue.append(o)
         items.append(Item(id: o.id, outgoing: true, title: title, total: total, done: 0, phase: .preparing))
-        if skipped > 0 { model?.flash = "Folders were skipped" }
+        if skipped > 0 { model?.say("Folders were skipped") }
         Task {
             for f in files {
                 guard let sha = await Self.hash(f.url) else { finishOut(o.id, error: "Couldn't read \(f.name)"); return }
@@ -199,21 +199,21 @@ final class Transfers {
         }
     }
 
-    private func finishOut(_ id: String, error: String?) {
+    private func finishOut(_ id: String, error: String?, cancelled: Bool = false) {
         guard let i = queue.firstIndex(where: { $0.id == id }) else { return }
         let o = queue.remove(at: i)
         o.cancelled = true; o.wake()
         items.removeAll { $0.id == id }
         let title = o.files.count == 1 ? o.files[0].name : "\(o.files.count) files"
         if let error { model?.notifier.notice("\(title) wasn't sent", error) }
-        else { model?.flash = "Sent to \(phoneName.ltrIsolated)" }
+        else if !cancelled { model?.say("Sent to \(phoneName.ltrIsolated)", detail: title) }
         pump()
     }
 
     func cancel(_ id: String) {
         if queue.contains(where: { $0.id == id }) {
             if let s = session { Task { try? await s.send(["t": "file_cancel", "id": id]) } }
-            finishOut(id, error: nil)
+            finishOut(id, error: nil, cancelled: true)
             model?.flash = "Cancelled"
         } else if incoming[id] != nil {
             if let s = session { Task { try? await s.send(["t": "file_cancel", "id": id]) } }

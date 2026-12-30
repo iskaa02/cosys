@@ -9,12 +9,12 @@ struct SettingsView: View {
             Tab("General", systemImage: "gearshape", value: "General") { GeneralPane() }
             Tab("Phone", systemImage: "smartphone", value: "Phone") { PhonePane() }
             Tab("Notifications", systemImage: "bell.badge", value: "Notifications") { NotificationsPane() }
-            Tab("Alerts", systemImage: "exclamationmark.bubble", value: "Alerts") { AlertsPane() }
             Tab("Hotspot", systemImage: "personalhotspot", value: "Hotspot") { HotspotPane() }
             Tab("Lock", systemImage: "lock", value: "Lock") { LockPane() }
         }
         .frame(width: 500)
         .scenePadding(.bottom)
+        .background(WindowReader { AppPresence.track($0) })
     }
 }
 
@@ -37,14 +37,6 @@ private struct GeneralPane: View {
             } footer: {
                 Text("Your phone gets media controls for this Mac's music and videos. What the phone plays always shows in the Cosys menu.")
                     .font(.caption).foregroundStyle(.secondary)
-            }
-            Section("Clipboard") {
-                Text("The clipboard is never synced on its own. Send it from the menu, from Tinycast, or on the phone with the Quick Settings tile, the share sheet or Send to Mac.")
-                    .font(.callout).foregroundStyle(.secondary)
-            }
-            Section("Tinycast") {
-                Text("The Cosys extension adds Phone Status, Connect via Phone Hotspot, Turn Off Phone Hotspot, Send Clipboard to Phone and Ring Phone. Give them hotkeys in Tinycast.")
-                    .font(.callout).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
@@ -124,18 +116,6 @@ private struct NotificationsPane: View {
                     }
                 }
             }
-        }
-        .formStyle(.grouped)
-        .frame(minHeight: 320)
-    }
-}
-
-private struct AlertsPane: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        @Bindable var model = model
-        Form {
             Section("Battery") {
                 Toggle("Alert when the phone's battery is low", isOn: $model.batteryAlerts)
                 Picker("Low at", selection: $model.batteryLowLevel) {
@@ -151,7 +131,15 @@ private struct AlertsPane: View {
             } header: {
                 Text("Calls")
             } footer: {
-                Text("Answer or decline from the notification. Calls show even if your dialer isn't in the mirrored apps.")
+                Text("Answer or decline from the banner. It shows even if your dialer isn't in the mirrored apps, and during a Focus.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section {
+                Toggle("Alert your phone when this Mac needs attention", isOn: Binding(get: { model.macAlerts.enabled }, set: { model.macAlerts.enabled = $0 }))
+            } header: {
+                Text("This Mac")
+            } footer: {
+                Text("When it's too hot, out of memory, almost full or low on battery. With Vorssaint running, also when a download or an AI agent finishes while you're away.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section {

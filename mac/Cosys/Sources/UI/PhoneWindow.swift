@@ -8,7 +8,7 @@ enum PhoneWindow {
     static func show(tab: PhoneTab? = nil) {
         if let tab { AppModel.shared.calls.tab = tab }
         if (tab ?? AppModel.shared.calls.tab) == .recents { AppModel.shared.clearMissed() }
-        NSApp.activate()
+        AppPresence.prepareForWindow()
         AppModel.shared.openWindowAction?("phone")
         AppModel.shared.calls.loadRecents()
         AppModel.shared.calls.loadContacts()
@@ -23,38 +23,22 @@ enum PhoneTab: String, CaseIterable, Identifiable {
 
 struct PhoneView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         @Bindable var calls = model.calls
         let tab = calls.tab
-        HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 2) {
+        NavigationSplitView {
+            List(selection: Binding<PhoneTab?>(get: { calls.tab }, set: { if let t = $0 { calls.tab = t } })) {
                 ForEach(PhoneTab.allCases) { t in
-                    Button { calls.tab = t } label: {
-                        HStack {
-                            Label(t.rawValue, systemImage: t.symbol)
-                            Spacer()
-                            if t == .messages, model.messages.unreadTotal > 0 {
-                                Text("\(model.messages.unreadTotal)").font(.caption.weight(.semibold)).monospacedDigit()
-                                    .padding(.horizontal, 6).padding(.vertical, 1)
-                                    .background(.fill.secondary, in: .capsule)
-                            }
-                        }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 10).padding(.vertical, 7)
-                            .background(tab == t ? AnyShapeStyle(.fill.secondary) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 8))
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
+                    Label(t.rawValue, systemImage: t.symbol)
+                        .badge(t == .messages ? model.messages.unreadTotal : 0)
+                        .tag(t)
                 }
-                Spacer()
-                HeadsetStatus()
             }
-            .padding(10)
-            .frame(width: 200)
-            .frame(maxHeight: .infinity)
-            .background(.background.secondary)
-            Divider().ignoresSafeArea()
+            .safeAreaInset(edge: .bottom) { HeadsetStatus().padding(10) }
+            .navigationSplitViewColumnWidth(min: 180, ideal: 200, max: 280)
+        } detail: {
             VStack(spacing: 0) {
                 switch tab {
                 case .recents: RecentsPane(dialPad: { calls.keypadNumber = $0; calls.tab = .keypad })
@@ -65,7 +49,7 @@ struct PhoneView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .safeAreaInset(edge: .bottom) {
-                if let c = calls.call { InCallBar(call: c).padding(12).transition(.move(edge: .bottom).combined(with: .opacity)) }
+                if let c = calls.call { InCallBar(call: c).padding(12).transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity)) }
             }
             .animation(.smooth, value: calls.call)
             .toolbar {
@@ -79,12 +63,13 @@ struct PhoneView: View {
                     }
                 }
                 ToolbarItem {
-                    Button { calls.loadRecents(); calls.loadContacts() } label: { Label("Refresh", systemImage: "arrow.clockwise") }
+                    Button { model.refreshPhoneData() } label: { Label("Refresh", systemImage: "arrow.clockwise") }
                         .disabled(!model.isConnected)
                 }
             }
         }
-        .frame(minWidth: 620, minHeight: 440)
+        .frame(minWidth: 720, minHeight: 440)
+        .background(WindowReader { AppPresence.track($0) })
     }
 
     private func simTitle(_ s: SimInfo) -> String {
@@ -112,12 +97,15 @@ private struct HeadsetStatus: View {
             Image(systemName: symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(ok ? Color.green : .secondary).frame(width: 20)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.callout.weight(.semibold)).lineLimit(1)
-                Text(detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                // Not fixedSize: measured in a very narrow sidebar it would be taller than the window, and the
+                // split view takes that as its minimum height.
+                Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(5)
             }
             Spacer(minLength: 0)
         }
         .padding(10)
         .background(.fill.quaternary, in: .rect(cornerRadius: 12, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -128,10 +116,9 @@ private struct RecentsPane: View {
     let dialPad: (String) -> Void
     @State private var filter = ""
     @State private var missedOnly = false
-    @State private var selection: CallCenter.Recent.ID?
 
     var body: some View {
-        let calls = model.calls
+        @Bindable var calls = model.calls
         let items = calls.recents.filter { r in
             (!missedOnly || r.type == "missed") &&
             (filter.isEmpty || r.title.localizedCaseInsensitiveContains(filter) || CallCenter.key(r.number).contains(filter.filter(\.isNumber).suffix(9)) && !filter.filter(\.isNumber).isEmpty)
@@ -140,7 +127,7 @@ private struct RecentsPane: View {
             if calls.recents.isEmpty {
                 EmptyPane(loading: calls.loadingRecents, symbol: "clock", title: "No Recents", message: emptyMessage)
             } else {
-                List(selection: $selection) {
+                List(selection: $calls.selectedRecent) {
                     ForEach(groups(items), id: \.0) { day, rows in
                         Section(day) {
                             ForEach(rows) { r in RecentRow(recent: r, dialPad: dialPad).tag(r.id) }
@@ -159,7 +146,7 @@ private struct RecentsPane: View {
                 }
             }
         }
-        .searchable(text: $filter, placement: .toolbar, prompt: "Search recents")
+        .phoneSearch($filter, prompt: "Search recents")
         .toolbar {
             ToolbarItem(placement: .navigation) {
                 Picker("Show", selection: $missedOnly) { Text("All").tag(false); Text("Missed").tag(true) }
@@ -203,7 +190,7 @@ private struct RecentRow: View {
                     .font(.body.weight(.medium)).lineLimit(1)
                     .foregroundStyle(recent.type == "missed" || recent.type == "rejected" ? Color.red : .primary)
                 HStack(spacing: 4) {
-                    Image(systemName: typeSymbol).font(.caption2.weight(.bold))
+                    Image(systemName: typeSymbol).font(.caption2.weight(.bold)).accessibilityLabel(typeName)
                     Text(subtitle(contact)).lineLimit(1)
                 }
                 .font(.caption).foregroundStyle(.secondary)
@@ -218,10 +205,22 @@ private struct RecentRow: View {
                 .foregroundStyle(calls.canCall ? Color.green : .secondary)
                 .disabled(!calls.canCall)
                 .opacity(hover || calls.canCall ? 1 : 0.4)
+                .accessibilityLabel("Call \(contact?.name ?? recent.title)")
                 .help(calls.canCall ? "Call \(recent.title)" : "Calling needs a headset connected to both devices")
         }
         .padding(.vertical, 3)
         .onHover { hover = $0 }
+    }
+
+    private var typeName: String {
+        switch recent.type {
+        case "out": "Outgoing call"
+        case "missed": "Missed call"
+        case "rejected": "Declined call"
+        case "blocked": "Blocked call"
+        case "voicemail": "Voicemail"
+        default: "Incoming call"
+        }
     }
 
     private var typeSymbol: String {
@@ -249,22 +248,21 @@ private struct RecentRow: View {
 private struct ContactsPane: View {
     @Environment(AppModel.self) private var model
     @State private var filter = ""
-    @State private var selection: Int64?
 
     var body: some View {
-        let calls = model.calls
+        @Bindable var calls = model.calls
         let q = filter.trimmingCharacters(in: .whitespaces)
         let digits = q.filter(\.isNumber)
         let items = calls.contacts.filter { c in
             q.isEmpty || c.name.localizedCaseInsensitiveContains(q) || (!digits.isEmpty && c.phones.contains { $0.number.filter(\.isNumber).contains(digits) })
         }
-        HStack(spacing: 0) {
+        HSplitView {
             Group {
                 if calls.contacts.isEmpty {
                     EmptyPane(loading: calls.loadingContacts, symbol: "person.crop.circle", title: "No Contacts",
                               message: calls.allowed == false ? "Allow Calls from your Mac in Cosys on your phone." : "Your phone's contacts show here.")
                 } else {
-                    List(selection: $selection) {
+                    List(selection: $calls.selectedContact) {
                         let starred = items.filter(\.starred)
                         if !starred.isEmpty, q.isEmpty {
                             Section("Favorites") { ForEach(starred) { ContactRow(contact: $0).tag($0.id) } }
@@ -275,16 +273,15 @@ private struct ContactsPane: View {
                     }
                 }
             }
-            .frame(width: 260)
-            Divider()
-            if let c = calls.contacts.first(where: { $0.id == selection }) {
-                ContactDetail(contact: c).frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(minWidth: 200, idealWidth: 260, maxWidth: 400, maxHeight: .infinity)
+            if let c = calls.contacts.first(where: { $0.id == calls.selectedContact }) {
+                ContactDetail(contact: c).frame(minWidth: 280, maxWidth: .infinity, maxHeight: .infinity).layoutPriority(1)
             } else {
                 Text(calls.contacts.isEmpty ? "" : "\(calls.contacts.count) contacts").foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .frame(minWidth: 280, maxWidth: .infinity, maxHeight: .infinity).layoutPriority(1)
             }
         }
-        .searchable(text: $filter, placement: .toolbar, prompt: "Search contacts")
+        .phoneSearch($filter, prompt: "Search contacts")
         .navigationTitle("Contacts")
     }
 
@@ -334,6 +331,7 @@ private struct ContactDetail: View {
                         Spacer()
                         Button { model.messages.open(address: p.number); calls.tab = .messages } label: { Image(systemName: "message.fill") }
                             .buttonStyle(.bordered)
+                            .accessibilityLabel("Message \(p.label)")
                             .help("Message")
                         Button { calls.dial(p.number) } label: { Label("Call", systemImage: "phone.fill") }
                             .buttonStyle(.borderedProminent).tint(.green)
@@ -409,6 +407,7 @@ private struct KeypadPane: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(!calls.canCall || number.isEmpty)
+                .accessibilityLabel("Call")
                 .keyboardShortcut(.return, modifiers: [])
                 .help(calls.canCall ? "Call" : "Calling needs a headset connected to both devices")
                 Button { if !number.isEmpty { number.removeLast() } } label: {
@@ -417,6 +416,8 @@ private struct KeypadPane: View {
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
                 .opacity(number.isEmpty ? 0 : 1)
+                .accessibilityLabel("Delete")
+                .accessibilityHidden(number.isEmpty)
                 .keyboardShortcut(.delete, modifiers: [])
             }
             Spacer(minLength: 8)
@@ -479,6 +480,7 @@ private struct KeyButton: View {
         }
         .buttonStyle(.glass)
         .buttonBorderShape(.circle)
+        .accessibilityLabel(digit == "*" ? "Star" : digit == "#" ? "Pound" : digit)
         .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in longPress() })
     }
 }
@@ -511,10 +513,12 @@ struct InCallBar: View {
             if call.ringing {
                 Button { calls.answer() } label: { Image(systemName: "phone.fill") }
                     .buttonStyle(CallButtonStyle(color: .green, size: compact ? 30 : 38))
+                    .accessibilityLabel("Answer")
                     .help("Answer")
             }
             Button { calls.end() } label: { Image(systemName: "phone.down.fill") }
                 .buttonStyle(CallButtonStyle(color: .red, size: compact ? 30 : 38))
+                .accessibilityLabel(call.ringing ? "Decline" : "End Call")
                 .help(call.ringing ? "Decline" : "End Call")
         }
         .padding(compact ? 10 : 12)
@@ -553,6 +557,8 @@ struct Avatar: View {
         }
         .frame(width: size, height: size)
         .clipShape(.circle)
+        // The name is always next to it.
+        .accessibilityHidden(true)
     }
 
     private var initials: String {

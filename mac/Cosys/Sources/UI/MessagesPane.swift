@@ -14,18 +14,17 @@ struct MessagesPane: View {
             q.isEmpty || t.snippet.localizedCaseInsensitiveContains(q) || t.address.contains(q)
                 || (calls.contact(for: t.address)?.name.localizedCaseInsensitiveContains(q) ?? false)
         }
-        HStack(spacing: 0) {
+        HSplitView {
             Group {
                 if msgs.threads.isEmpty {
                     EmptyPane(loading: msgs.loadingThreads, symbol: "message", title: "No Messages", message: emptyMessage)
                 } else {
-                    List(selection: Binding(get: { msgs.selected }, set: { msgs.composingTo = nil; msgs.selected = $0 })) {
+                    List(selection: Binding(get: { msgs.selected }, set: { msgs.select($0) })) {
                         ForEach(items) { ThreadRow(thread: $0).tag($0.id) }
                     }
                 }
             }
-            .frame(width: 290)
-            Divider()
+            .frame(minWidth: 220, idealWidth: 290, maxWidth: 420, maxHeight: .infinity)
             Group {
                 if let to = msgs.composingTo {
                     NewMessageView(initial: to)
@@ -36,12 +35,20 @@ struct MessagesPane: View {
                                            description: Text("Choose a conversation, or start a new message."))
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(minWidth: 300, maxWidth: .infinity, maxHeight: .infinity)
+            .layoutPriority(1)
         }
-        .searchable(text: $filter, placement: .toolbar, prompt: "Search messages")
+        // A phone number in a text goes to the keypad, so a click never calls by itself.
+        .environment(\.openURL, OpenURLAction { url in
+            guard url.scheme == "tel" else { return .systemAction }
+            calls.keypadNumber = String(url.absoluteString.dropFirst(4))
+            calls.tab = .keypad
+            return .handled
+        })
+        .phoneSearch($filter, prompt: "Search messages")
         .toolbar {
             ToolbarItem {
-                Button { msgs.selected = nil; msgs.composingTo = "" } label: { Label("New Message", systemImage: "square.and.pencil") }
+                Button { msgs.compose() } label: { Label("New Message", systemImage: "square.and.pencil") }
                     .disabled(!model.isConnected)
                     .help("New Message")
             }
@@ -82,9 +89,10 @@ private struct ThreadRow: View {
                     .font(.callout).foregroundStyle(thread.unread > 0 ? .primary : .secondary)
                     .lineLimit(2)
             }
-            if thread.unread > 0 { Circle().fill(Color.accentColor).frame(width: 8, height: 8).padding(.top, 6) }
+            if thread.unread > 0 { Circle().fill(Color.accentColor).frame(width: 8, height: 8).padding(.top, 6).accessibilityLabel("\(thread.unread) unread") }
         }
         .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
     }
 
     static func short(_ d: Date) -> String {
@@ -109,22 +117,31 @@ private struct ConversationView: View {
         VStack(spacing: 0) {
             ConversationHeader(address: address)
             Divider()
-            ScrollView {
-                LazyVStack(spacing: 3) {
-                    if msgs.hasOlder[threadID] == true {
-                        Button("Load Earlier Messages") { msgs.loadThread(threadID, older: true) }
-                            .buttonStyle(.link).padding(.vertical, 8)
-                    }
-                    ForEach(Array(items.enumerated()), id: \.element.id) { i, m in
-                        if i == 0 || m.date.timeIntervalSince(items[i - 1].date) > 30 * 60 {
-                            Text(Self.stamp(m.date)).font(.caption2.weight(.medium)).foregroundStyle(.secondary).padding(.top, 10).padding(.bottom, 2)
-                        }
-                        Bubble(message: m, showStatus: m.outgoing && (i == items.count - 1 || m.status == "failed" || m.status == "sending"))
-                    }
+            // Made only once there are messages: a lazy stack anchored to the bottom that starts empty stays blank
+            // when they all arrive at once.
+            if items.isEmpty {
+                Group {
+                    if model.isConnected { ProgressView() } else { Text("Connect your phone to see this conversation.").foregroundStyle(.secondary) }
                 }
-                .padding(.horizontal, 14).padding(.vertical, 10)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 3) {
+                        if msgs.hasOlder[threadID] == true {
+                            Button("Load Earlier Messages") { msgs.loadThread(threadID, older: true) }
+                                .buttonStyle(.link).padding(.vertical, 8)
+                        }
+                        ForEach(Array(items.enumerated()), id: \.element.id) { i, m in
+                            if i == 0 || m.date.timeIntervalSince(items[i - 1].date) > 30 * 60 {
+                                Text(Self.stamp(m.date)).font(.caption2.weight(.medium)).foregroundStyle(.secondary).padding(.top, 10).padding(.bottom, 2)
+                            }
+                            Bubble(message: m, showStatus: m.outgoing && (i == items.count - 1 || m.status == "failed" || m.status == "sending"))
+                        }
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 10)
+                }
+                .defaultScrollAnchor(.bottom)
             }
-            .defaultScrollAnchor(.bottom)
             if MessagesPane.canReply(address) {
                 Composer(address: address, thread: threadID)
             } else {
@@ -164,6 +181,7 @@ private struct ConversationHeader: View {
                 Button { calls.dial(address) } label: { Image(systemName: "phone.fill") }
                     .buttonStyle(.borderless)
                     .disabled(!calls.canCall)
+                    .accessibilityLabel("Call \(contact?.name ?? address)")
                     .help(calls.canCall ? "Call" : "Calling needs a headset connected to both devices")
             }
         }
@@ -181,8 +199,9 @@ private struct Bubble: View {
         VStack(alignment: out ? .trailing : .leading, spacing: 2) {
             HStack {
                 if out { Spacer(minLength: 80) }
-                Text(message.body)
+                Text(LinkedText.make(message.body))
                     .textSelection(.enabled)
+                    .tint(out ? .white : .accentColor)
                     .padding(.horizontal, 12).padding(.vertical, 7)
                     .foregroundStyle(out ? Color.white : .primary)
                     .background(out ? (message.status == "failed" ? Color.red.opacity(0.75) : Color.accentColor) : Color(nsColor: .quaternaryLabelColor),
@@ -236,6 +255,7 @@ private struct Composer: View {
             .buttonStyle(.plain)
             .foregroundStyle(empty || !model.isConnected ? Color.secondary : Color.accentColor)
             .disabled(empty || !model.isConnected)
+            .accessibilityLabel("Send")
             .help("Send")
         }
         .padding(10)
@@ -275,7 +295,7 @@ private struct NewMessageView: View {
                     let name = model.calls.contact(for: to)?.name
                     HStack(spacing: 4) {
                         Text(name ?? to)
-                        Button { msgs.composingTo = "" } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.plain).foregroundStyle(.secondary)
+                        Button { msgs.composingTo = "" } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Remove \(name ?? to)")
                     }
                     .padding(.horizontal, 8).padding(.vertical, 3)
                     .background(Color.accentColor.opacity(0.2), in: .capsule)

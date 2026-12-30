@@ -19,6 +19,12 @@ struct CosysApp: App {
         }
         .defaultSize(width: 780, height: 560)
         .windowToolbarStyle(.unified)
+        // Opens only when asked for, never by itself at login.
+        .defaultLaunchBehavior(.suppressed)
+        .restorationBehavior(.disabled)
+        // cosys:// links go to the app delegate; by default SwiftUI also opens this window for every one of them.
+        .handlesExternalEvents(matching: [])
+        .commands { PhoneCommands(model: model) }
 
         Settings {
             SettingsView().environment(model)
@@ -57,4 +63,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func application(_ app: NSApplication, open urls: [URL]) {
         MainActor.assumeIsolated { urls.forEach { AppModel.shared.open(url: $0) } }
     }
+
+    /// Opening Cosys again (from Finder, Spotlight or the Dock) shows something, though it has no window of its own.
+    func applicationShouldHandleReopen(_ app: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        MainActor.assumeIsolated {
+            if AppPresence.hasWindow { return true }
+            AppPresence.openMenuPanel()
+            return false
+        }
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { false }
 }

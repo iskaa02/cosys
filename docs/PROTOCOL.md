@@ -79,6 +79,10 @@ codes. When the user confirms on a device it sends `{"t":"pair_ok"}`; once a dev
 | `media_cmd` | M→P | `action`: play/pause/toggle/next/prev/seek, `pos` (ms) for seek |
 | `mac_media` | M→P | what the Mac plays, same fields as `media` (no pkg/app). The phone shows it as its own media session |
 | `mac_media_cmd` | P→M | same as `media_cmd`, for the Mac |
+| `mac_watch` | P→M | `on`: the phone shows the Mac card. Repeated every 30 s while it does; the Mac stops by itself after 75 s without one |
+| `mac_stats` | M→P | `ok` (false: Vorssaint's bridge isn't there, no other fields), `cpu, gpu` (0-1), `cpuTemp` (°C), `memUsed, memTotal, memPressure` (normal/warning/critical), `diskFree, diskTotal, netDown, netUp` (bytes, bytes/s), `battery` (%), `charging, plugged`. Anything unknown is left out. About every 2 s while watched |
+| `mac_awake` | M→P | `on, available` (Keep Awake is on in Vorssaint's features), `until?` (ms since 1970; missing: until turned off), `others:[names]` of other apps keeping the Mac awake. On change while watched |
+| `mac_awake_set` | P→M | `on, minutes` (0: until turned off). Only acted on while watched |
 | `call` | P→M | `state` ringing/active/ended, `key` (the call notification's key), `name, text, number, since` (ms; 0 until the call connects), `actions:[{i,title}]` (ringing only; run with `notif_act`) |
 | `headsets` | P→M | `devices:[{addr, name}]` (Bluetooth headsets connected to the phone for calls, address uppercase with colons), `allowed` (call permissions granted). Sent on change and at session start |
 | `calls_get` / `calls` | M→P / P→M | recents: `allowed, items:[{number, name, type (in/out/missed/rejected/blocked/voicemail), date (ms), dur (s), label, slot?, contact?}]`, newest first, at most 300 |
@@ -99,6 +103,28 @@ codes. When the user confirms on a device it sends `{"t":"pair_ok"}`; once a dev
 Times are ms. `pos` is the position at wall-clock `at` (ms since 1970); while `playing` the receiver extrapolates `pos + (now - at) * speed`.
 The phone reads its media sessions through the notification listener's access (`MediaSessionManager.getActiveSessions`) and follows the one that's playing.
 The Mac reads its now playing with a helper dylib that `/usr/bin/perl` loads (MediaRemote returns nothing to other unentitled processes since macOS 15.4) and sends commands with `MRMediaRemoteSendCommand` directly, which still works. It only reports a track once it has played (apps leave stale entries, such as a chat app's notification sound).
+
+## Mac
+
+The Mac card on the phone's home screen. Cosys measures nothing itself: it reads Vorssaint, another app on the Mac, through
+`~/Library/Application Support/com.vorssaint.utils/cosys.sock` (`MacControls`), which only the local build in `~/proj/vorssaint-cosys`
+opens (its `cosys/README.md` has the socket's protocol). With the official Vorssaint or none, `mac_stats` says `ok: false`.
+The socket is held for as long as the session lasts, for the events; measuring starts and stops with `mac_watch`.
+
+The phone asks for the rest with `{"t": "mac_do", "cmd": …}`: `sound`, `app_volume`, `brightness`, `busy`, `quit`, `clips`, `clip` and
+`screenshot`, with the bridge's own fields; the Mac passes on no other command. It answers with `{"t": "mac_info", "info": …}`:
+
+- `sound`, `displays`, `busy`, `clips`, `downloads`, `agents`, `quitting`: what the bridge said, as it is (`info` is its `t`). The state
+  ones also come by themselves while the phone watches.
+- `copied`: the text of a `clip` was just sent as a normal `clip` message. `sending`: a screenshot, or a copied image or files, follows
+  as a file transfer. A screenshot is at most 1440 pixels wide over Bluetooth.
+- `failed`: `why` says what to show the user.
+
+The clipboard history is read only when the phone opens it, and one entry is sent when it's tapped: nothing is synced.
+
+`{"t": "mac_alert", "kind", "title", "text"}` is a notification for the phone, unless turned off in the Mac's settings: the Mac runs hot
+or out of memory or storage, its battery is low, and, only while nobody uses the Mac, a download or an AI agent finished. One of a
+kind replaces the last, and the Mac's own state is repeated after 30 minutes at the earliest.
 
 ## Messages
 

@@ -69,7 +69,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         content.body = note.body
         content.threadIdentifier = note.pkg
         content.sound = .default
-        content.userInfo = ["kind": "mirror", "key": note.key, "code": note.code ?? ""]
+        content.userInfo = ["kind": "mirror", "key": note.key, "code": note.code ?? "", "pkg": note.pkg, "title": note.title]
         content.categoryIdentifier = category(for: note)
         // A copy per notification: the system moves attachment files.
         let src = iconDir.appendingPathComponent("\(note.pkg).png")
@@ -91,6 +91,17 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         content.body = body
         content.userInfo = ["kind": "notice"]
         center.add(UNNotificationRequest(identifier: "notice-\(UUID())", content: content, trigger: nil))
+    }
+
+    /// A short confirmation of something the user just did, which leaves Notification Center by itself.
+    func confirm(_ title: String, _ body: String) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.userInfo = ["kind": "notice"]
+        let id = "confirm-\(UUID())"
+        center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+        Task { try? await Task.sleep(for: .seconds(8)); remove(key: id) }
     }
 
     /// "No internet. Connect through your phone?" Clicking it or Connect starts the hotspot flow.
@@ -155,8 +166,10 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         let id = r.actionIdentifier
         let reply = (r as? UNTextInputNotificationResponse)?.userText
         let code = info["code"] as? String
+        let pkg = info["pkg"] as? String ?? "", title = info["title"] as? String ?? ""
         await MainActor.run {
             switch id {
+            case UNNotificationDefaultActionIdentifier: model?.openNotification(pkg: pkg, title: title)
             case UNNotificationDismissActionIdentifier: model?.dismissOnPhone(key)
             case "copy-code":
                 if let code { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(code, forType: .string) }

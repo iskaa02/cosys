@@ -9,6 +9,7 @@ final class AppPushes {
     /// By app: a Unix socket of this user's, there while the app has something to say.
     nonisolated static let sockets = [
         "spiker": URL.applicationSupportDirectory.appending(path: "Spiker/push.sock").path,
+        "harv": URL.applicationSupportDirectory.appending(path: "harv/push.sock").path,
     ]
 
     /// A line longer than this isn't a notification.

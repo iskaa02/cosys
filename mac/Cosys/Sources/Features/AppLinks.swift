@@ -8,6 +8,7 @@ final class AppLinks {
     /// What apps on the phone can reach, by name: a Unix socket of this user's.
     nonisolated static let sockets = [
         "spiker": URL.applicationSupportDirectory.appending(path: "Spiker/remote.sock").path,
+        "harv": URL.applicationSupportDirectory.appending(path: "harv/sync.sock").path,
     ]
 
     @MainActor private final class Link {

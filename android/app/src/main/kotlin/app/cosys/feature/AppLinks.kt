@@ -140,7 +140,7 @@ class AppLinks(val transport: String, private val send: (JSONObject) -> Boolean,
         fun open(app: String): ParcelFileDescriptor = (current ?: throw FileNotFoundException("offline")).open(app)
 
         /** The apps on this phone that may be pushed to, by the name their Mac app has. */
-        private val pushed = mapOf("spiker" to "app.spiker.phone")
+        private val pushed = mapOf("spiker" to "app.spiker.phone", "harv" to "dev.harv.android")
         const val PUSH = "app.cosys.action.PUSH"
         const val PUSH_PERMISSION = "app.cosys.permission.PUSH"
 

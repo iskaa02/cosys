@@ -117,6 +117,8 @@ Other apps of the same person can use the link, so that each doesn't need pairin
 name stands for a Unix socket of this user's (`AppLinks.sockets`); there is no way to name any other. So far: `spiker`, the terminal,
 whose `remote.sock` exists only while phone access is on there. Cosys copies the bytes and reads none of them: the apps prove to each
 other who they are (Spiker wants a signature from the phone's own key), and Cosys gives encryption and the certainty which Mac it is.
+`harv`, the music player, syncs its library this way: its `sync.sock` and `push.sock` are in `~/Library/Application Support/harv`
+while it is open, and `dev.harv.android` is its app on the phone.
 
 The phone picks `ch` and sends `app_open`. After `app_opened`, bytes go both ways in binary frames:
 
